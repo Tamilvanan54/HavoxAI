@@ -1,5 +1,7 @@
 import glob
 import os
+import re
+import sys
 import time
 import json
 import warnings
@@ -33,14 +35,14 @@ from functools import lru_cache
 engine: RAGEngine | None = None
 CHROMA_PERSIST_DIR = "./chroma_db"
 
-@lru_cache(maxsize=500)
-def parse_pdf_college_dept_year(file_name: str) -> tuple[str, str, str]:
 
-    """Parse college, department, and year metadata from database or filename."""
+@lru_cache(maxsize=500)
+def parse_pdf_school_standard_section(file_name: str) -> tuple[str, str, str]:
+    """Parse school_name, standard, and section metadata from database or filename."""
     base_name = os.path.basename(file_name)
-    clg = "ALL"
-    dept = "ALL"
-    year = "ALL"
+    school = "ALL"
+    std = "ALL"
+    sec = "ALL"
 
     try:
         backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "BACKEND PROCESS"))
@@ -51,49 +53,37 @@ def parse_pdf_college_dept_year(file_name: str) -> tuple[str, str, str]:
         db = SessionLocal()
         doc = db.query(PDFDocument).filter((PDFDocument.filename == base_name) | (PDFDocument.original_name == base_name)).first()
         if doc:
-            clg = getattr(doc, "college", "ALL") or "ALL"
-            dept = doc.department or "ALL"
-            year = doc.year or "ALL"
-            if (clg == "ALL" or not clg) and getattr(doc, "uploaded_by", None):
+            school = getattr(doc, "school_name", "ALL") or "ALL"
+            std = getattr(doc, "standard", "ALL") or "ALL"
+            sec = getattr(doc, "section", "ALL") or "ALL"
+            if (school == "ALL" or not school) and getattr(doc, "uploaded_by", None):
                 u = db.query(User).filter(User.email == doc.uploaded_by).first()
-                if u and u.college:
-                    clg = u.college
+                if u and getattr(u, "school_name", None):
+                    school = u.school_name
         db.close()
     except Exception:
         pass
 
-    if clg == "ALL" or not clg:
-        b_low = base_name.lower()
-        if "erodesengunthar" in b_low or "esec" in b_low:
-            clg = "Erode Sengunthar Engineering College"
-        elif "kongu" in b_low:
-            clg = "Kongu Engineering College, Erode"
-
-    if dept == "ALL" or year == "ALL":
+    if std == "ALL" or sec == "ALL":
         parts = base_name.split("_")
-        known_depts = ["CSE", "ECE", "EEE", "MECH", "IT", "CIVIL", "AIDS", "AIML", "CSBS", "MCT", "CHEM", "BIO", "AERO", "AUTO", "MARINE", "PROD", "TEXTILE", "ENV", "FOOD", "INSTRU", "INDUSTRIAL", "PETRO", "MINING", "METALLURGY", "ROBOTICS"]
         for p in parts:
-            p_upper = p.upper()
-            if dept == "ALL":
-                if p_upper in known_depts:
-                    dept = p_upper
-                elif "AIML" in p_upper or "AIANDML" in p_upper:
-                    dept = "AIML"
-                elif "AIDS" in p_upper:
-                    dept = "AIDS"
+            p_low = p.lower()
+            if std == "ALL":
+                m_std = re.search(r'\b(1[0-2]|[1-9])(?:st|nd|rd|th)?\s*(?:standard|std|class)?\b', p_low)
+                if m_std and ("standard" in p_low or "std" in p_low or "class" in p_low or re.fullmatch(r'(1[0-2]|[1-9])(?:st|nd|rd|th)', p_low)):
+                    num = int(m_std.group(1))
+                    suffix = {1: "st", 2: "nd", 3: "rd"}.get(num if num < 20 else num % 10, "th")
+                    if num in (11, 12):
+                        suffix = "th"
+                    std = f"{num}{suffix} Standard"
+            if sec == "ALL":
+                if p.upper() in ["A", "B", "C", "D"]:
+                    sec = p.upper()
 
-            p_lower = p.lower()
-            if year == "ALL":
-                if "1st" in p_lower or "1year" in p_lower:
-                    year = "1st Year"
-                elif "2nd" in p_lower or "2year" in p_lower:
-                    year = "2nd Year"
-                elif "3rd" in p_lower or "3year" in p_lower:
-                    year = "3rd Year"
-                elif "4th" in p_lower or "4year" in p_lower:
-                    year = "4th Year"
+    return school, std, sec
 
-    return clg, dept, year
+
+parse_pdf_college_dept_year = parse_pdf_school_standard_section
 
 
 def extract_pdf_documents(pdf_path: str) -> list[Document]:
@@ -103,7 +93,7 @@ def extract_pdf_documents(pdf_path: str) -> list[Document]:
 
     documents = []
     file_name = os.path.basename(pdf_path)
-    clg_meta, dept_meta, year_meta = parse_pdf_college_dept_year(file_name)
+    school_meta, std_meta, sec_meta = parse_pdf_school_standard_section(file_name)
 
     try:
         doc = fitz.open(pdf_path)
@@ -154,20 +144,22 @@ def extract_pdf_documents(pdf_path: str) -> list[Document]:
                         metadata={
                             "source": file_name,
                             "page": page_num + 1,
-                            "college": clg_meta,
-                            "department": dept_meta,
-                            "year": year_meta
+                            "school_name": school_meta,
+                            "standard": std_meta,
+                            "section": sec_meta
                         },
                     )
                 )
         doc.close()
-        print(f"   ✓ Extracted {len(documents)} pages from {file_name} [College: {clg_meta}, Dept: {dept_meta}, Year: {year_meta}]")
+        print(f"   ✓ Extracted {len(documents)} pages from {file_name} [School: {school_meta}, Standard: {std_meta}, Section: {sec_meta}]")
     except Exception as e:
         print(f"⚠️ Error extracting PDF text from {pdf_path}: {e}")
     return documents
 
+
 GLOBAL_SPLIT_DOCS: list[Document] = []
 GLOBAL_PDF_VOCAB: set[str] = set()
+
 
 def load_all_pdfs(force_reload: bool = False) -> tuple[list[Document], set[str]]:
     """Find and chunk all PDFs inside ./data and uploads folders with in-memory caching."""
@@ -235,6 +227,7 @@ def load_all_pdfs(force_reload: bool = False) -> tuple[list[Document], set[str]]
     GLOBAL_SPLIT_DOCS = split_docs
     GLOBAL_PDF_VOCAB = pdf_vocab
     return split_docs, pdf_vocab
+
 
 def build_unified_vectorstore() -> tuple[Chroma | None, set[str]]:
     """Build or refresh persistent Chroma vector store with fast embeddings."""
@@ -311,6 +304,7 @@ def build_unified_vectorstore() -> tuple[Chroma | None, set[str]]:
         pass
     return vectorstore, pdf_vocab
 
+
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     global engine
@@ -350,6 +344,7 @@ async def lifespan(app_instance: FastAPI):
     yield
     print("👋 Shutting down RAG Engine Microservice...")
 
+
 app = FastAPI(title="RAG Microservice API", lifespan=lifespan)
 
 app.add_middleware(
@@ -362,20 +357,27 @@ app.add_middleware(
 
 from typing import Any
 
+
 class QueryRequest(BaseModel):
-    query: str = Field(..., examples=["What is Machine Learning?"])
+    query: str = Field(..., examples=["What is Photosynthesis?"])
     model_name: str | None = Field(default="qwen2.5:1.5b")
     history: Any | None = None
+    school_name: str | None = None
+    standard: str | None = None
+    section: str | None = None
     college: str | None = None
     department: str | None = None
     year: str | None = None
     role: str | None = None
 
+
 class IngestRequest(BaseModel):
     filename: str | None = None
 
+
 class DeleteDocRequest(BaseModel):
     filename: str
+
 
 def reload_vectorstore():
     """Rebuild Chroma vector store to reflect current PDFs in ./data folder."""
@@ -435,17 +437,19 @@ def reload_vectorstore():
     print(f"✅ Vector database successfully updated with {chunk_count} document chunks.")
     return chunk_count
 
+
 @app.get("/health")
 def health_check():
     """Health check endpoint to verify engine readiness."""
     return {"status": "ok", "engine_ready": engine is not None}
+
 
 @app.post("/api/ingest")
 def handle_ingest(request: IngestRequest | None = None):
     """Ingest newly uploaded documents into Chroma vectorstore synchronously so RAG is immediately ready."""
     global engine
     try:
-        parse_pdf_college_dept_year.cache_clear()
+        parse_pdf_school_standard_section.cache_clear()
     except Exception:
         pass
     print("⏳ Synchronous document indexing started for immediate RAG availability...")
@@ -457,12 +461,13 @@ def handle_ingest(request: IngestRequest | None = None):
         print(f"❌ Indexing error: {err}")
         return {"status": "error", "message": str(err)}
 
+
 @app.post("/api/delete-doc")
 def handle_delete_doc(request: DeleteDocRequest):
     """Remove a document from all directories, clear caches, and purge its chunks from Chroma vectorstore."""
     global engine, GLOBAL_SPLIT_DOCS, GLOBAL_PDF_VOCAB
     try:
-        parse_pdf_college_dept_year.cache_clear()
+        parse_pdf_school_standard_section.cache_clear()
     except Exception:
         pass
 
@@ -533,12 +538,12 @@ def handle_query(request: QueryRequest):
     events = list(engine.query_stream_sse(
         request.query,
         history=request.history,
-        college=request.college,
-        department=request.department,
-        year=request.year,
+        school_name=request.school_name if request.school_name is not None else request.college,
+        standard=request.standard if request.standard is not None else request.department,
+        section=request.section if request.section is not None else request.year,
         role=request.role
     ))
-    
+
     # Parse final event data
     final_data = {}
     for event_str in reversed(events):
@@ -558,6 +563,7 @@ def handle_query(request: QueryRequest):
 
     return JSONResponse(content=final_data)
 
+
 @app.post("/api/query/stream")
 @app.post("/api/query/sse")
 def handle_query_stream(request: QueryRequest):
@@ -574,9 +580,9 @@ def handle_query_stream(request: QueryRequest):
         engine.query_stream_sse(
             request.query,
             history=request.history,
-            college=request.college,
-            department=request.department,
-            year=request.year,
+            school_name=request.school_name if request.school_name is not None else request.college,
+            standard=request.standard if request.standard is not None else request.department,
+            section=request.section if request.section is not None else request.year,
             role=request.role
         ),
         media_type="text/event-stream",
@@ -586,6 +592,7 @@ def handle_query_stream(request: QueryRequest):
             "Connection": "keep-alive"
         }
     )
+
 
 if __name__ == "__main__":
     import uvicorn

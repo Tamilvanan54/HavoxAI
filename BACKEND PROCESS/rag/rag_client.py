@@ -11,25 +11,26 @@ RAG_URL = os.getenv(
 
 print("RAG URL =", RAG_URL)
 
+
 def ask_rag(
     question: str,
     model_name: str = "qwen2.5:1.5b",
-    college: str = "",
-    department: str = "",
-    year: str = "",
+    school_name: str = "",
+    standard: str = "",
+    section: str = "",
     role: str = ""
 ):
     try:
-        print("QUESTION =", question, "| MODEL =", model_name, "| COLLEGE =", college)
+        print("QUESTION =", question, "| MODEL =", model_name, "| SCHOOL =", school_name)
 
         response = requests.post(
             RAG_URL,
             json={
                 "query": question,
                 "model_name": model_name,
-                "college": college,
-                "department": department,
-                "year": year,
+                "school_name": school_name,
+                "standard": standard,
+                "section": section,
                 "role": role
             },
             timeout=30

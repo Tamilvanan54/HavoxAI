@@ -35,9 +35,12 @@ export default function Login() {
         localStorage.setItem("role", response.data.role);
         localStorage.setItem("email", response.data.email || email);
         localStorage.setItem("name", response.data.name || email.split("@")[0]);
-        localStorage.setItem("department", response.data.department || "");
-        localStorage.setItem("year", response.data.year || "");
-        localStorage.setItem("college", response.data.college || "");
+        localStorage.setItem("school_name", response.data.school_name ?? response.data.college ?? "");
+        localStorage.setItem("standard", response.data.standard ?? response.data.department ?? "");
+        localStorage.setItem("section", response.data.section ?? response.data.year ?? "");
+        localStorage.removeItem("college");
+        localStorage.removeItem("department");
+        localStorage.removeItem("year");
         localStorage.removeItem("activeChatId");
 
         if (response.data.role === "superadmin" || response.data.role === "super_admin") {

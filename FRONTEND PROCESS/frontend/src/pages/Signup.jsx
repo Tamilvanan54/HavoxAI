@@ -89,7 +89,7 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [role, setRole] = useState(roleParam);
-  const [college, setCollege] = useState("");
+  const [college, setCollege] = useState(() => (roleParam === "staff" ? (localStorage.getItem("school_name") || "") : ""));
   const [customCollege, setCustomCollege] = useState("");
   const [collegeSearch, setCollegeSearch] = useState("");
   const [showCollegeDropdown, setShowCollegeDropdown] = useState(false);
@@ -119,13 +119,22 @@ export default function Signup() {
   const handleSignup = async () => {
     setError("");
 
-    if (!name || !email || !password || !confirmPassword) {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+
+    if (!cleanName || !cleanEmail || !password || !confirmPassword) {
       setError("Please fill all required fields");
       return;
     }
 
     if (password !== confirmPassword) {
       setError("Passwords do not match!");
+      return;
+    }
+
+    const finalSchool = college === "Other" ? (customCollege.trim() || "Other") : (college || collegeSearch.trim());
+    if (!finalSchool) {
+      setError("Please enter your School Name");
       return;
     }
 
@@ -139,9 +148,8 @@ export default function Signup() {
       return;
     }
 
-    const finalCollege = college === "Other" ? (customCollege.trim() || "Other") : (college || collegeSearch.trim());
-    const finalDept = role === "student" ? department : "";
-    const finalYear = role === "student" ? year : "";
+    const finalStandard = role === "student" ? department : "";
+    const finalSection = role === "student" ? year : "";
 
     try {
       setLoading(true);
@@ -151,13 +159,13 @@ export default function Signup() {
         null,
         {
           params: {
-            name,
-            email,
+            name: cleanName,
+            email: cleanEmail,
             password,
             role,
-            college: finalCollege,
-            department: finalDept,
-            year: finalYear,
+            school_name: finalSchool,
+            standard: finalStandard,
+            section: finalSection,
           },
         }
       );

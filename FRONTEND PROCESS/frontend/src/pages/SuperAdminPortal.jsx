@@ -111,14 +111,8 @@ export default function SuperAdminPortal() {
     }
   };
 
-  // Helper: Is this institution a "School"?
-  const isSchoolInstitution = (inst) => {
-    return inst.type?.toLowerCase() === "school";
-  };
-
-  // Get colleges list
-  const colleges = institutions.filter(i => !isSchoolInstitution(i));
-  const schools = institutions.filter(i => isSchoolInstitution(i));
+  // School-only platform: all institutions are schools
+  const schools = institutions;
 
   // Filtered users based on active tab and optional institute scoping
   const getFilteredUsers = (specificRole = null) => {
@@ -128,39 +122,40 @@ export default function SuperAdminPortal() {
         ? u.role?.toLowerCase() === specificRole.toLowerCase()
         : (roleFilter === "ALL" || u.role?.toLowerCase() === roleFilter.toLowerCase());
 
-      // If a specific institute is selected, scope to that institute
+      // If a specific school is selected, scope to that school
+      const uSchool = u.school_name || u.institution || "";
       const matchInst = selectedInstitute
-        ? (u.institution?.toLowerCase() === selectedInstitute.name?.toLowerCase())
+        ? (uSchool.toLowerCase() === selectedInstitute.name?.toLowerCase())
         : true;
 
       // Search filter
       const matchSearch = !searchTerm || 
         u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.institution?.toLowerCase().includes(searchTerm.toLowerCase());
+        uSchool.toLowerCase().includes(searchTerm.toLowerCase());
 
       return matchRole && matchInst && matchSearch;
     });
   };
 
-  // Get unique departments for the selected institute (or all)
-  const getDepartments = () => {
+  // Get unique standards for the selected school (or all)
+  const getStandards = () => {
     const filteredUsers = selectedInstitute 
-      ? users.filter(u => u.institution?.toLowerCase() === selectedInstitute.name?.toLowerCase())
+      ? users.filter(u => (u.school_name || u.institution || "").toLowerCase() === selectedInstitute.name?.toLowerCase())
       : users;
     
-    const deptMap = {};
+    const stdMap = {};
     filteredUsers.forEach(u => {
-      const dept = u.department || "General";
-      if (!deptMap[dept]) {
-        deptMap[dept] = { name: dept, students: 0, staff: 0, admins: 0, total: 0 };
+      const std = u.standard || u.department || "General";
+      if (!stdMap[std]) {
+        stdMap[std] = { name: std, students: 0, staff: 0, admins: 0, total: 0 };
       }
-      deptMap[dept].total++;
-      if (u.role?.toLowerCase() === "student") deptMap[dept].students++;
-      else if (u.role?.toLowerCase() === "staff") deptMap[dept].staff++;
-      else if (u.role?.toLowerCase() === "admin") deptMap[dept].admins++;
+      stdMap[std].total++;
+      if (u.role?.toLowerCase() === "student") stdMap[std].students++;
+      else if (u.role?.toLowerCase() === "staff") stdMap[std].staff++;
+      else if (u.role?.toLowerCase() === "admin") stdMap[std].admins++;
     });
-    return Object.values(deptMap).filter(d => 
+    return Object.values(stdMap).filter(d => 
       !searchTerm || d.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
   };
@@ -173,8 +168,8 @@ export default function SuperAdminPortal() {
 
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
-    // If clicking dashboard, college_list, school_list → clear selected institute
-    if (["dashboard", "college_list", "school_list"].includes(tabId)) {
+    // If clicking dashboard or school_list → clear selected school
+    if (["dashboard", "school_list"].includes(tabId)) {
       setSelectedInstitute(null);
     }
     setSidebarOpen(false);
@@ -204,10 +199,9 @@ export default function SuperAdminPortal() {
     cursor: "pointer"
   });
 
-  // Institute card component
+  // School card component
   const InstituteCard = ({ inst, index }) => {
     const totalUsers = (inst.students || 0) + (inst.staff || 0) + (inst.admins || 0);
-    const isCollege = !isSchoolInstitution(inst);
     return (
       <div
         onClick={() => handleInstituteClick(inst)}
@@ -236,15 +230,15 @@ export default function SuperAdminPortal() {
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div style={{
               width: "40px", height: "40px", borderRadius: "10px",
-              background: isCollege ? "rgba(99, 102, 241, 0.15)" : "rgba(168, 85, 247, 0.15)",
+              background: "rgba(168, 85, 247, 0.15)",
               display: "flex", alignItems: "center", justifyContent: "center",
-              color: isCollege ? "#818cf8" : "#a855f7", fontSize: "18px"
+              color: "#a855f7", fontSize: "18px"
             }}>
-              {isCollege ? <FaGraduationCap /> : <FaSchool />}
+              <FaSchool />
             </div>
             <div>
               <div style={{ fontSize: "14px", fontWeight: "700", color: "white", lineHeight: "1.3" }}>{inst.name}</div>
-              <div style={{ fontSize: "11px", color: "#94a3b8" }}>{inst.code || `INST${String(index + 1).padStart(3, '0')}`}</div>
+              <div style={{ fontSize: "11px", color: "#94a3b8" }}>{inst.code || `SCH${String(index + 1).padStart(3, '0')}`}</div>
             </div>
           </div>
           <span style={{
@@ -264,7 +258,7 @@ export default function SuperAdminPortal() {
           </div>
           <div style={{ background: "#1e293b", padding: "8px", borderRadius: "8px", textAlign: "center" }}>
             <div style={{ fontSize: "16px", fontWeight: "800", color: "#a855f7" }}>{inst.staff || 0}</div>
-            <div style={{ fontSize: "10px", color: "#94a3b8" }}>Faculty</div>
+            <div style={{ fontSize: "10px", color: "#94a3b8" }}>Teachers</div>
           </div>
           <div style={{ background: "#1e293b", padding: "8px", borderRadius: "8px", textAlign: "center" }}>
             <div style={{ fontSize: "16px", fontWeight: "800", color: "#f59e0b" }}>{inst.admins || 0}</div>
@@ -359,7 +353,7 @@ export default function SuperAdminPortal() {
             <FaSearch style={{ color: "#64748b", fontSize: "13px" }} />
             <input
               type="text"
-              placeholder="Search users, colleges, departments..."
+              placeholder="Search users, schools, standards..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{ background: "transparent", border: "none", color: "white", outline: "none", width: "100%", fontSize: "13px" }}
@@ -453,34 +447,20 @@ export default function SuperAdminPortal() {
               }}
             >
               <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <FaBuilding /> Institute Type
+                <FaSchool /> Schools
               </span>
               {instituteTypeOpen ? <FaChevronDown /> : <FaChevronRight />}
             </div>
 
             {instituteTypeOpen && (
               <div style={{ padding: "10px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                {/* College */}
-                <button
-                  onClick={() => handleTabClick("college_list")}
-                  style={sidebarBtnStyle(activeTab === "college_list")}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    🎓 College
-                    <span style={{ background: "#1e293b", padding: "2px 8px", borderRadius: "10px", fontSize: "10px", color: "#94a3b8" }}>
-                      {colleges.length}
-                    </span>
-                  </span>
-                  <FaArrowRight style={{ fontSize: "9px", opacity: activeTab === "college_list" ? 1 : 0.3 }} />
-                </button>
-
-                {/* School */}
+                {/* Schools */}
                 <button
                   onClick={() => handleTabClick("school_list")}
                   style={sidebarBtnStyle(activeTab === "school_list")}
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    🏫 School
+                    🏫 Schools
                     <span style={{ background: "#1e293b", padding: "2px 8px", borderRadius: "10px", fontSize: "10px", color: "#94a3b8" }}>
                       {schools.length}
                     </span>
@@ -488,7 +468,7 @@ export default function SuperAdminPortal() {
                   <FaArrowRight style={{ fontSize: "9px", opacity: activeTab === "school_list" ? 1 : 0.3 }} />
                 </button>
 
-                {/* If a specific institute is selected, show its sub-menu */}
+                {/* If a specific school is selected, show its sub-menu */}
                 {selectedInstitute && (
                   <div style={{ marginTop: "8px", border: "1px solid rgba(99, 102, 241, 0.3)", borderRadius: "10px", background: "rgba(99, 102, 241, 0.05)", overflow: "hidden" }}>
                     <div
@@ -500,7 +480,7 @@ export default function SuperAdminPortal() {
                       }}
                     >
                       <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        {isSchoolInstitution(selectedInstitute) ? "🏫" : "🎓"} {selectedInstitute.name?.length > 18 ? selectedInstitute.name.substring(0, 18) + "..." : selectedInstitute.name}
+                        🏫 {selectedInstitute.name?.length > 18 ? selectedInstitute.name.substring(0, 18) + "..." : selectedInstitute.name}
                       </span>
                       {instituteSubMenuOpen ? <FaChevronDown style={{ fontSize: "10px" }} /> : <FaChevronRight style={{ fontSize: "10px" }} />}
                     </div>
@@ -513,10 +493,10 @@ export default function SuperAdminPortal() {
                         </div>
                         {[
                           { id: "inst_users", label: "Users", icon: <FaUsers /> },
-                          { id: "inst_faculty", label: isSchoolInstitution(selectedInstitute) ? "Teachers" : "Faculty", icon: <FaUserTie /> },
+                          { id: "inst_faculty", label: "Teachers", icon: <FaUserTie /> },
                           { id: "inst_students", label: "Students", icon: <FaGraduationCap /> },
                           { id: "inst_admins", label: "Admins", icon: <FaUserShield /> },
-                          { id: "inst_departments", label: isSchoolInstitution(selectedInstitute) ? "Classes" : "Departments", icon: <FaBuilding /> },
+                          { id: "inst_departments", label: "Standards", icon: <FaBuilding /> },
                         ].map(item => (
                           <button
                             key={item.id}
@@ -536,7 +516,7 @@ export default function SuperAdminPortal() {
                         </div>
                         {[
                           { id: "inst_academic_year", label: "Academic Year", icon: <FaCalendarAlt /> },
-                          { id: "inst_semesters", label: isSchoolInstitution(selectedInstitute) ? "Terms / Standards" : "Semesters", icon: <FaBookOpen /> },
+                          { id: "inst_semesters", label: "Terms / Standards", icon: <FaBookOpen /> },
                           { id: "inst_subjects", label: "Subjects", icon: <FaBook /> },
                           { id: "inst_materials", label: "Syllabus & Materials", icon: <FaFileAlt /> },
                         ].map(item => (
@@ -566,10 +546,10 @@ export default function SuperAdminPortal() {
             </div>
             {[
               { id: "all_users", label: "Users", icon: <FaUsers />, count: totalUsersCount },
-              { id: "all_faculty", label: "Faculty", icon: <FaUserTie />, count: facultyCount },
+              { id: "all_faculty", label: "Teachers", icon: <FaUserTie />, count: facultyCount },
               { id: "all_students", label: "Students", icon: <FaGraduationCap />, count: studentsCount },
               { id: "all_admins", label: "Admins", icon: <FaUserShield />, count: adminsCount },
-              { id: "all_departments", label: "Departments", icon: <FaBuilding />, count: null },
+              { id: "all_departments", label: "Standards", icon: <FaBuilding />, count: null },
             ].map(item => (
               <button
                 key={item.id}
@@ -652,19 +632,18 @@ export default function SuperAdminPortal() {
                 Super Admin Dashboard
               </h1>
               <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
-                Overview of all registered colleges & schools on HavoxAI
+                Overview of all registered schools on HavoxAI
               </p>
             </div>
 
             {/* Summary Stats Cards */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
               {[
-                { title: "Total Institutions", count: institutions.length, bg: "rgba(99, 102, 241, 0.1)", iconBg: "#6366f1", icon: <FaBuilding /> },
-                { title: "Colleges", count: colleges.length, bg: "rgba(59, 130, 246, 0.1)", iconBg: "#3b82f6", icon: <FaGraduationCap /> },
-                { title: "Schools", count: schools.length, bg: "rgba(168, 85, 247, 0.1)", iconBg: "#a855f7", icon: <FaSchool /> },
+                { title: "Total Schools", count: schools.length, bg: "rgba(168, 85, 247, 0.1)", iconBg: "#a855f7", icon: <FaSchool /> },
                 { title: "Total Users", count: totalUsersCount, bg: "rgba(34, 197, 94, 0.1)", iconBg: "#22c55e", icon: <FaUsers /> },
                 { title: "Students", count: studentsCount, bg: "rgba(56, 189, 248, 0.1)", iconBg: "#38bdf8", icon: <FaGraduationCap /> },
-                { title: "Faculty", count: facultyCount, bg: "rgba(236, 72, 153, 0.1)", iconBg: "#ec4899", icon: <FaUserTie /> },
+                { title: "Teachers", count: facultyCount, bg: "rgba(236, 72, 153, 0.1)", iconBg: "#ec4899", icon: <FaUserTie /> },
+                { title: "Admins", count: adminsCount, bg: "rgba(245, 158, 11, 0.1)", iconBg: "#f59e0b", icon: <FaUserShield /> },
               ].map((card, idx) => (
                 <div key={idx} style={{ background: "#111827", border: "1px solid rgba(255, 255, 255, 0.06)", borderRadius: "14px", padding: "16px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
@@ -678,16 +657,16 @@ export default function SuperAdminPortal() {
               ))}
             </div>
 
-            {/* All Colleges & Schools */}
+            {/* All Schools */}
             <div>
               <h2 style={{ fontSize: "18px", fontWeight: "700", color: "white", margin: "0 0 16px 0" }}>
-                All Registered Institutions ({institutions.length})
+                All Registered Schools ({schools.length})
               </h2>
-              {institutions.length === 0 ? (
+              {schools.length === 0 ? (
                 <div style={{ background: "#111827", border: "1px solid rgba(255, 255, 255, 0.06)", borderRadius: "14px", padding: "40px", textAlign: "center" }}>
-                  <FaBuilding style={{ fontSize: "36px", color: "#334155", marginBottom: "12px" }} />
-                  <div style={{ fontSize: "15px", color: "#94a3b8" }}>No institutions registered yet</div>
-                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>When admins register and log in, their colleges/schools will appear here</div>
+                  <FaSchool style={{ fontSize: "36px", color: "#334155", marginBottom: "12px" }} />
+                  <div style={{ fontSize: "15px", color: "#94a3b8" }}>No schools registered yet</div>
+                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>When users register, their schools will appear here</div>
                 </div>
               ) : (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
@@ -703,32 +682,7 @@ export default function SuperAdminPortal() {
           </div>
         )}
 
-        {/* ====== COLLEGE LIST VIEW ====== */}
-        {activeTab === "college_list" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-            <div>
-              <h1 style={{ fontSize: "24px", fontWeight: "800", color: "white", margin: "0 0 4px 0" }}>
-                🎓 Colleges ({colleges.length})
-              </h1>
-              <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>All registered colleges on HavoxAI</p>
-            </div>
-            {colleges.length === 0 ? (
-              <div style={{ background: "#111827", border: "1px solid rgba(255, 255, 255, 0.06)", borderRadius: "14px", padding: "40px", textAlign: "center" }}>
-                <FaGraduationCap style={{ fontSize: "36px", color: "#334155", marginBottom: "12px" }} />
-                <div style={{ fontSize: "15px", color: "#94a3b8" }}>No colleges registered yet</div>
-              </div>
-            ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
-                {colleges
-                  .filter(i => !searchTerm || i.name?.toLowerCase().includes(searchTerm.toLowerCase()))
-                  .map((inst, idx) => (
-                    <InstituteCard key={idx} inst={inst} index={idx} />
-                  ))
-                }
-              </div>
-            )}
-          </div>
-        )}
+
 
         {/* ====== SCHOOL LIST VIEW ====== */}
         {activeTab === "school_list" && (
@@ -803,7 +757,7 @@ export default function SuperAdminPortal() {
                   <FaSearch style={{ color: "#94a3b8" }} />
                   <input
                     type="text"
-                    placeholder="Search user by name, email, or college..."
+                    placeholder="Search user by name, email, or school..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     style={{ background: "transparent", border: "none", color: "white", outline: "none", width: "100%", fontSize: "13px" }}
@@ -817,7 +771,7 @@ export default function SuperAdminPortal() {
                   >
                     <option value="ALL">All Roles</option>
                     <option value="student">Student</option>
-                    <option value="staff">Staff / Faculty</option>
+                    <option value="staff">Staff / Teacher</option>
                     <option value="admin">Admin</option>
                   </select>
                 )}
@@ -831,7 +785,7 @@ export default function SuperAdminPortal() {
                       <th style={{ padding: "14px" }}>ID</th>
                       <th style={{ padding: "14px" }}>Name</th>
                       <th style={{ padding: "14px" }}>Email</th>
-                      <th style={{ padding: "14px" }}>College / School</th>
+                      <th style={{ padding: "14px" }}>School Name</th>
                       <th style={{ padding: "14px" }}>Role</th>
                       <th style={{ padding: "14px" }}>Last Login</th>
                       <th style={{ padding: "14px" }}>Profile</th>
@@ -851,7 +805,7 @@ export default function SuperAdminPortal() {
                           <td style={{ padding: "14px", color: "#94a3b8", fontWeight: "600" }}>{user.id}</td>
                           <td style={{ padding: "14px", fontWeight: "600", color: "white" }}>{user.name}</td>
                           <td style={{ padding: "14px", color: "#cbd5e1" }}>{user.email}</td>
-                          <td style={{ padding: "14px", color: "#38bdf8" }}>{user.institution || "—"}</td>
+                          <td style={{ padding: "14px", color: "#38bdf8" }}>{user.school_name || user.institution || "—"}</td>
                           <td style={{ padding: "14px" }}>
                             <span
                               style={{
@@ -892,17 +846,17 @@ export default function SuperAdminPortal() {
           );
         })()}
 
-        {/* ====== DEPARTMENTS VIEW (Global & Institute-scoped) ====== */}
+        {/* ====== STANDARDS VIEW (Global & School-scoped) ====== */}
         {["all_departments", "inst_departments"].includes(activeTab) && (
           <div style={{ background: "#111827", borderRadius: "16px", border: "1px solid rgba(255, 255, 255, 0.06)", padding: "24px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
               <div>
                 <h2 style={{ fontSize: "20px", fontWeight: "800", margin: 0, color: "white", display: "flex", alignItems: "center", gap: "10px" }}>
-                  🏢 {selectedInstitute && isSchoolInstitution(selectedInstitute) ? "Classes" : "Departments"}
+                  🏫 Standards
                 </h2>
                 {selectedInstitute && (
                   <div style={{ fontSize: "13px", color: "#818cf8", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <FaBuilding style={{ fontSize: "11px" }} /> {selectedInstitute.name}
+                    <FaSchool style={{ fontSize: "11px" }} /> {selectedInstitute.name}
                     <button
                       onClick={() => { setSelectedInstitute(null); setActiveTab("all_departments"); }}
                       style={{ background: "rgba(239,68,68,0.15)", color: "#f87171", border: "none", padding: "2px 8px", borderRadius: "6px", fontSize: "11px", cursor: "pointer", marginLeft: "8px" }}
@@ -919,21 +873,21 @@ export default function SuperAdminPortal() {
               <FaSearch style={{ color: "#94a3b8" }} />
               <input
                 type="text"
-                placeholder="Search departments..."
+                placeholder="Search standards..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{ background: "transparent", border: "none", color: "white", outline: "none", width: "100%", fontSize: "13px" }}
               />
             </div>
 
-            {/* Department Cards */}
-            {getDepartments().length === 0 ? (
+            {/* Standard Cards */}
+            {getStandards().length === 0 ? (
               <div style={{ background: "#1e293b", padding: "30px", borderRadius: "12px", textAlign: "center", color: "#94a3b8" }}>
-                No departments found
+                No standards found
               </div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "16px" }}>
-                {getDepartments().map((dept, idx) => (
+                {getStandards().map((dept, idx) => (
                   <div key={idx} style={{ background: "#1e293b", border: "1px solid rgba(255, 255, 255, 0.06)", borderRadius: "12px", padding: "16px" }}>
                     <div style={{ fontSize: "15px", fontWeight: "700", color: "white", marginBottom: "12px" }}>{dept.name}</div>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "8px", fontSize: "11px" }}>
@@ -947,7 +901,7 @@ export default function SuperAdminPortal() {
                       </div>
                       <div style={{ textAlign: "center" }}>
                         <div style={{ fontSize: "16px", fontWeight: "800", color: "#a855f7" }}>{dept.staff}</div>
-                        <div style={{ color: "#64748b" }}>Faculty</div>
+                        <div style={{ color: "#64748b" }}>Teachers</div>
                       </div>
                       <div style={{ textAlign: "center" }}>
                         <div style={{ fontSize: "16px", fontWeight: "800", color: "#f59e0b" }}>{dept.admins}</div>
@@ -983,7 +937,7 @@ export default function SuperAdminPortal() {
         )}
 
         {/* ====== OTHER TABS (Settings etc.) ====== */}
-        {!["dashboard", "college_list", "school_list",
+        {!["dashboard", "school_list",
           "all_users", "all_faculty", "all_students", "all_admins", "all_departments",
           "inst_users", "inst_faculty", "inst_students", "inst_admins", "inst_departments",
           "inst_academic_year", "inst_semesters", "inst_subjects", "inst_materials"

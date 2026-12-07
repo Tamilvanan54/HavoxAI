@@ -21,8 +21,8 @@ if admin:
 else:
 
     new_admin = User(
-        name="College Admin",
-        email="esec.ac.in",
+        name="School Admin",
+        email="admin@school.com",
         password=pwd_context.hash("Admin@123"),
         role="admin"
     )

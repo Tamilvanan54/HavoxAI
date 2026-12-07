@@ -10,9 +10,9 @@ export default function Profile() {
     name: "",
     email: "",
     role: "",
-    college: "",
-    department: "",
-    year: "",
+    school_name: "",
+    standard: "",
+    section: "",
     created_at: "",
     last_login: "",
   });
@@ -32,17 +32,9 @@ export default function Profile() {
         }
       );
 
-      console.log(
-        "PROFILE DATA =",
-        JSON.stringify(response.data, null, 2)
-      );
-
       setUser(response.data);
     } catch (error) {
-      console.error(
-        "PROFILE ERROR =",
-        error
-      );
+      console.error("PROFILE ERROR =", error);
     }
   };
 
@@ -50,6 +42,10 @@ export default function Profile() {
     localStorage.clear();
     navigate("/");
   };
+
+  const schoolName = user.school_name || user.college || "";
+  const standard = user.standard || user.department || "";
+  const section = user.section || user.year || "";
 
   return (
     <div
@@ -77,109 +73,42 @@ export default function Profile() {
             marginBottom: "35px",
           }}
         >
-          <div
-            style={{
-              fontSize: "80px",
-            }}
-          >
-            👤
-          </div>
-
-          <h1
-            style={{
-              color: "#3b82f6",
-            }}
-          >
-            My Profile
-          </h1>
+          <div style={{ fontSize: "80px" }}>👤</div>
+          <h1 style={{ color: "#3b82f6" }}>My Profile</h1>
         </div>
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "15px",
-          }}
-        >
+        <div style={cardStyle}>
           <b>Name:</b> {user.name}
         </div>
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "15px",
-          }}
-        >
+        <div style={cardStyle}>
           <b>Email:</b> {user.email}
         </div>
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "15px",
-          }}
-        >
+        <div style={cardStyle}>
           <b>Role:</b> {user.role}
         </div>
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "15px",
-          }}
-        >
-          🏫 <b>{(user.college || "").toLowerCase().includes("school") || (user.department || "").startsWith("Class ") ? "School" : "College"}:</b> {user.college || "—"}
+        <div style={cardStyle}>
+          🏫 <b>School Name:</b> {schoolName || "—"}
         </div>
 
-        {(user.role || "").toLowerCase() === "student" && user.department && (
-          <div
-            style={{
-              background: "#3a3a3a",
-              padding: "18px",
-              borderRadius: "12px",
-              marginBottom: "15px",
-            }}
-          >
-            📚 <b>{(user.department || "").startsWith("Class ") ? "Class:" : "Department:"}</b> {user.department}
+        {(user.role || "").toLowerCase() === "student" && standard && (
+          <div style={cardStyle}>
+            📚 <b>Standard:</b> {standard}
           </div>
         )}
 
-        {(user.role || "").toLowerCase() === "student" && user.year && !(user.department || "").startsWith("Class ") && !(user.college || "").toLowerCase().includes("school") && (
-          <div
-            style={{
-              background: "#3a3a3a",
-              padding: "18px",
-              borderRadius: "12px",
-              marginBottom: "15px",
-            }}
-          >
-            🎓 <b>Year:</b> {user.year}
+        {(user.role || "").toLowerCase() === "student" && section && (
+          <div style={cardStyle}>
+            🏷️ <b>Section:</b> {section}
           </div>
         )}
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "15px",
-          }}
-        >
+        <div style={cardStyle}>
           <b>Joined Date:</b>{" "}
           {user.created_at
-            ? new Date(
-                user.created_at.replace(
-                  " ",
-                  "T"
-                )
-              ).toLocaleString("en-IN", {
+            ? new Date(user.created_at.replace(" ", "T")).toLocaleString("en-IN", {
                 timeZone: "Asia/Kolkata",
                 day: "2-digit",
                 month: "2-digit",
@@ -192,22 +121,10 @@ export default function Profile() {
             : "Not Available"}
         </div>
 
-        <div
-          style={{
-            background: "#3a3a3a",
-            padding: "18px",
-            borderRadius: "12px",
-            marginBottom: "25px",
-          }}
-        >
+        <div style={{ ...cardStyle, marginBottom: "25px" }}>
           <b>Last Login:</b>{" "}
           {user.last_login
-            ? new Date(
-                user.last_login.replace(
-                  " ",
-                  "T"
-                )
-              ).toLocaleString("en-IN", {
+            ? new Date(user.last_login.replace(" ", "T")).toLocaleString("en-IN", {
                 timeZone: "Asia/Kolkata",
                 day: "2-digit",
                 month: "2-digit",
@@ -239,3 +156,10 @@ export default function Profile() {
     </div>
   );
 }
+
+const cardStyle = {
+  background: "#3a3a3a",
+  padding: "18px",
+  borderRadius: "12px",
+  marginBottom: "15px",
+};

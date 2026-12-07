@@ -4,6 +4,23 @@ import axios from "axios";
 import { API_BASE_URL } from "../config/api";
 import { FaUpload, FaTimes, FaCloudUploadAlt } from "react-icons/fa";
 
+const STANDARDS = [
+  "1st Standard",
+  "2nd Standard",
+  "3rd Standard",
+  "4th Standard",
+  "5th Standard",
+  "6th Standard",
+  "7th Standard",
+  "8th Standard",
+  "9th Standard",
+  "10th Standard",
+  "11th Standard",
+  "12th Standard",
+];
+
+const SECTIONS = ["A", "B", "C", "D"];
+
 export default function Sidebar({
   chatHistory = [],
   startNewChat,
@@ -22,11 +39,11 @@ export default function Sidebar({
   const isStaff = role === "staff";
 
   // Post Document Modal State
-  const userCollege = localStorage.getItem("college") || "";
+  const userSchool = localStorage.getItem("school_name") || localStorage.getItem("college") || "";
   const [showUploadModal, setShowUploadModal] = useState(false);
-  const [college, setCollege] = useState(userCollege || "ALL");
-  const [department, setDepartment] = useState("CSE");
-  const [year, setYear] = useState("3rd Year");
+  const [schoolName, setSchoolName] = useState(userSchool || "ALL");
+  const [standard, setStandard] = useState("10th Standard");
+  const [section, setSection] = useState("ALL");
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
@@ -44,9 +61,9 @@ export default function Sidebar({
 
     const formData = new FormData();
     formData.append("pdf", file);
-    formData.append("college", college || userCollege || "ALL");
-    formData.append("department", department);
-    formData.append("year", year);
+    formData.append("school_name", schoolName || userSchool || "ALL");
+    formData.append("standard", standard);
+    formData.append("section", section);
     formData.append("uploaded_by", email);
 
     try {
@@ -60,7 +77,7 @@ export default function Sidebar({
       if (response.data && response.data.status === false) {
         alert(response.data.message || "Failed to upload document.");
       } else {
-        alert(`Document posted successfully for ${department} - ${year}!`);
+        alert(`Document posted successfully for ${standard} - Section ${section}!`);
         setFile(null);
         setShowUploadModal(false);
         if (window.location.pathname === "/library") {
@@ -348,7 +365,7 @@ export default function Sidebar({
             {role}
           </p>
 
-          {userCollege && (
+          {userSchool && (
             <p
               style={{
                 color: "#60a5fa",
@@ -359,13 +376,13 @@ export default function Sidebar({
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap"
               }}
-              title={userCollege}
+              title={userSchool}
             >
-              🏫 {userCollege}
+              🏫 {userSchool}
             </p>
           )}
 
-          {!userCollege && (
+          {!userSchool && (
             <p style={{ margin: "0 0 10px 0" }}></p>
           )}
 
@@ -440,19 +457,19 @@ export default function Sidebar({
               Post Document (Library)
             </h3>
             <p style={{ margin: "0 0 20px 0", fontSize: "13px", color: "#9ca3af" }}>
-              Upload study material tailored to specific college, department & year
+              Upload study material tailored to specific school, standard & section
             </p>
 
-            {/* COLLEGE NAME */}
+            {/* SCHOOL NAME */}
             <div style={{ marginBottom: "14px" }}>
               <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-                College Name
+                School Name
               </label>
               <input
                 type="text"
-                placeholder="College Name (e.g. Erode Sengunthar)"
-                value={college}
-                onChange={(e) => setCollege(e.target.value)}
+                placeholder="Enter School Name..."
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
                 style={{
                   width: "100%",
                   padding: "12px 14px",
@@ -466,14 +483,14 @@ export default function Sidebar({
               />
             </div>
 
-            {/* SELECT DEPARTMENT */}
+            {/* SELECT STANDARD */}
             <div style={{ marginBottom: "14px" }}>
               <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-                Select Department
+                Select Standard
               </label>
               <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
+                value={standard}
+                onChange={(e) => setStandard(e.target.value)}
                 style={{
                   width: "100%",
                   padding: "12px 14px",
@@ -484,26 +501,21 @@ export default function Sidebar({
                   outline: "none"
                 }}
               >
-                <option value="CSE">CSE (Computer Science & Engg)</option>
-                <option value="ECE">ECE (Electronics & Comm Engg)</option>
-                <option value="EEE">EEE (Electrical & Electronics Engg)</option>
-                <option value="MECH">MECH (Mechanical Engg)</option>
-                <option value="IT">IT (Information Technology)</option>
-                <option value="CIVIL">CIVIL (Civil Engg)</option>
-                <option value="AIDS">AIDS (AI & Data Science)</option>
-                <option value="AIML">AIML (AI & Machine Learning)</option>
-                <option value="ALL">All Departments</option>
+                {STANDARDS.map((std) => (
+                  <option key={std} value={std}>{std}</option>
+                ))}
+                <option value="ALL">All Standards</option>
               </select>
             </div>
 
-            {/* SELECT YEAR */}
+            {/* SELECT SECTION */}
             <div style={{ marginBottom: "18px" }}>
               <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-                Select Year
+                Select Section
               </label>
               <select
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
+                value={section}
+                onChange={(e) => setSection(e.target.value)}
                 style={{
                   width: "100%",
                   padding: "12px 14px",
@@ -514,11 +526,10 @@ export default function Sidebar({
                   outline: "none"
                 }}
               >
-                <option value="1st Year">1st Year</option>
-                <option value="2nd Year">2nd Year</option>
-                <option value="3rd Year">3rd Year</option>
-                <option value="4th Year">4th Year</option>
-                <option value="ALL">All Years</option>
+                {SECTIONS.map((sec) => (
+                  <option key={sec} value={sec}>Section {sec}</option>
+                ))}
+                <option value="ALL">All Sections</option>
               </select>
             </div>
 
@@ -540,7 +551,7 @@ export default function Sidebar({
                 {file ? file.name : "Click to select or drag PDF file"}
               </div>
               <div style={{ fontSize: "12px", color: "#9ca3af", marginTop: "4px" }}>
-                PDF / DOC / DOCX (Max 50MB)
+                PDF (Max 50MB)
               </div>
               <input
                 id="post-doc-file-input"

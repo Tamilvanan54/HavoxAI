@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from database.connection import SessionLocal
 from database.models import User
 
@@ -7,61 +8,35 @@ def get_profile(email):
     db = SessionLocal()
 
     try:
-
+        clean_email = (email or "").strip().lower()
         user = db.query(User).filter(
-            User.email == email
+            func.lower(User.email) == clean_email
         ).first()
 
         if not user:
-
             return {
                 "status": False,
                 "message": "User Not Found"
             }
 
         return {
-
             "status": True,
-
             "id": user.id,
-
             "name": user.name,
-
             "email": user.email,
-
             "role": user.role,
-
-            "college":
-                getattr(user, "college", "") or "",
-
-            "department":
-                getattr(user, "department", "") or "",
-
-            "year":
-                getattr(user, "year", "") or "",
-
-            "created_at":
-                str(user.created_at)
-                if user.created_at
-                else None,
-
-            "last_login":
-                str(user.last_login)
-                if user.last_login
-                else None
-
+            "school_name": getattr(user, "school_name", "") or "",
+            "standard": getattr(user, "standard", "") or "",
+            "section": getattr(user, "section", "") or "",
+            "created_at": str(user.created_at) if user.created_at else None,
+            "last_login": str(user.last_login) if user.last_login else None
         }
 
     except Exception as e:
-
         return {
-
             "status": False,
-
             "message": str(e)
-
         }
 
     finally:
-
         db.close()

@@ -29,53 +29,54 @@ def get_installed_ollama_models() -> list[str]:
         pass
     return []
 
-def _norm_college(c: str | None) -> str:
+def _norm_school(c: str | None) -> str:
     if not c:
         return "ALL"
     s = re.sub(r'[^a-zA-Z0-9]', '', str(c)).upper()
     return s if s else "ALL"
 
-def _norm_dept(d: str | None) -> str:
+def _norm_standard(d: str | None) -> str:
     if not d:
         return "ALL"
     s = str(d).strip().upper()
-    match = re.search(r'^[A-Z0-9]+', s)
-    if match and match.group(0) in ["CSE", "ECE", "EEE", "MECH", "IT", "CIVIL", "AIDS", "AIML", "CSBS", "MCT", "CHEM", "BIO", "AERO", "AUTO", "MARINE", "PROD", "TEXTILE", "ENV", "FOOD", "INSTRU", "INDUSTRIAL", "PETRO", "MINING", "METALLURGY", "ROBOTICS"]:
-        return match.group(0)
-    if "AIML" in s or "MACHINE" in s:
-        return "AIML"
-    if "AIDS" in s or "DATA SCIENCE" in s:
-        return "AIDS"
-    return re.sub(r'[^a-zA-Z0-9]', '', s)
+    if s == "ALL":
+        return "ALL"
+    m = re.search(r'\b(1[0-2]|[1-9])(?:ST|ND|RD|TH)?\b', s)
+    if m:
+        return f"STD_{m.group(1)}"
+    return re.sub(r'[^A-Z0-9]', '', s) or "ALL"
 
-def _norm_year(y: str | None) -> str:
+def _norm_section(y: str | None) -> str:
     if not y:
         return "ALL"
-    s = str(y).lower()
-    if "1" in s:
-        return "1ST YEAR"
-    if "2" in s:
-        return "2ND YEAR"
-    if "3" in s:
-        return "3RD YEAR"
-    if "4" in s:
-        return "4TH YEAR"
-    return s.upper().strip()
+    s = str(y).strip().upper()
+    if s == "ALL":
+        return "ALL"
+    m = re.search(r'\b([A-D])\b', s)
+    if m:
+        return m.group(1)
+    return s
 
-def _colleges_match(c1: str | None, c2: str | None) -> bool:
-    if not c1 or c1.strip().upper() == "ALL":
+def _schools_match(s1_raw: str | None, s2_raw: str | None) -> bool:
+    if not s1_raw or s1_raw.strip().upper() == "ALL":
         return True
-    if not c2 or c2.strip().upper() == "ALL":
+    if not s2_raw or s2_raw.strip().upper() == "ALL":
         return False
-    s1 = c1.strip().lower()
-    s2 = c2.strip().lower()
-    
+    s1 = s1_raw.strip().lower()
+    s2 = s2_raw.strip().lower()
+
     norm1 = re.sub(r'[^a-zA-Z0-9]', '', s1)
     norm2 = re.sub(r'[^a-zA-Z0-9]', '', s2)
     if norm1 == norm2 or norm1 in norm2 or norm2 in norm1:
         return True
 
-    common_words = {"college", "engineering", "of", "technology", "institute", "science", "and", "autonomous", "erode", "coimbatore", "chennai", "madurai", "trichy", "salem"}
+    common_words = {
+        "school", "higher", "secondary", "matriculation", "senior",
+        "public", "vidyalaya", "academy", "international", "high",
+        "junior", "college", "anglo", "indian", "of", "and",
+        "chennai", "coimbatore", "madurai", "trichy", "salem",
+        "erode", "namakkal", "vellore", "tirunelveli", "tanjore"
+    }
     w1 = set(re.findall(r'[a-z0-9]+', s1)) - common_words
     w2 = set(re.findall(r'[a-z0-9]+', s2)) - common_words
 
@@ -84,31 +85,27 @@ def _colleges_match(c1: str | None, c2: str | None) -> bool:
 
     return False
 
-def _depts_match(d1: str | None, d2: str | None) -> bool:
+def _standards_match(d1: str | None, d2: str | None) -> bool:
     if not d1 or d1.strip().upper() == "ALL":
         return True
     if not d2 or d2.strip().upper() == "ALL":
         return True
-    s1 = _norm_dept(d1)
-    s2 = _norm_dept(d2)
+    s1 = _norm_standard(d1)
+    s2 = _norm_standard(d2)
     if not s1 or not s2 or s1 == "ALL" or s2 == "ALL":
         return True
-    if s1 == s2 or s1 in s2 or s2 in s1:
-        return True
-    return False
+    return s1 == s2
 
-def _years_match(y1: str | None, y2: str | None) -> bool:
+def _sections_match(y1: str | None, y2: str | None) -> bool:
     if not y1 or y1.strip().upper() == "ALL":
         return True
     if not y2 or y2.strip().upper() == "ALL":
         return True
-    s1 = _norm_year(y1)
-    s2 = _norm_year(y2)
+    s1 = _norm_section(y1)
+    s2 = _norm_section(y2)
     if not s1 or not s2 or s1 == "ALL" or s2 == "ALL":
         return True
-    if s1 == s2:
-        return True
-    return False
+    return s1 == s2
 
 
 class RAGEngine:
@@ -288,13 +285,13 @@ class RAGEngine:
         self,
         query: str,
         k: int = 4,
-        user_college: str | None = None,
-        user_dept: str | None = None,
-        user_year: str | None = None,
+        user_school: str | None = None,
+        user_standard: str | None = None,
+        user_section: str | None = None,
         user_role: str | None = None
     ) -> tuple[str, list, list]:
         """
-        Retrieve relevant document chunks from vectorstore with strict similarity scoring & college/department/year access control.
+        Retrieve relevant document chunks from vectorstore with strict similarity scoring & school/standard/section access control.
         Returns: (context_text, valid_docs, raw_sources_metadata)
         """
         try:
@@ -332,51 +329,48 @@ class RAGEngine:
 
             def _is_doc_allowed(doc) -> bool:
                 doc_name = doc.metadata.get("source", "")
-                doc_clg = doc.metadata.get("college")
-                doc_dept = doc.metadata.get("department")
-                doc_year = doc.metadata.get("year")
+                doc_school = doc.metadata.get("school_name") or doc.metadata.get("college")
+                doc_std = doc.metadata.get("standard") or doc.metadata.get("department")
+                doc_sec = doc.metadata.get("section") or doc.metadata.get("year")
 
                 try:
                     import sys
                     rag_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
                     if rag_dir not in sys.path:
                         sys.path.insert(0, rag_dir)
-                    from main import parse_pdf_college_dept_year
-                    parsed_c, parsed_d, parsed_y = parse_pdf_college_dept_year(doc_name)
-                    if not doc_clg or doc_clg == "ALL":
-                        doc_clg = parsed_c
-                    if not doc_dept or doc_dept == "ALL":
-                        doc_dept = parsed_d
-                    if not doc_year or doc_year == "ALL":
-                        doc_year = parsed_y
+                    from main import parse_pdf_school_standard_section
+                    parsed_s, parsed_std, parsed_sec = parse_pdf_school_standard_section(doc_name)
+                    if not doc_school or doc_school == "ALL":
+                        doc_school = parsed_s
+                    if not doc_std or doc_std == "ALL":
+                        doc_std = parsed_std
+                    if not doc_sec or doc_sec == "ALL":
+                        doc_sec = parsed_sec
                 except Exception:
                     pass
 
-                doc_clg = doc_clg or "ALL"
-                doc_dept = doc_dept or "ALL"
-                doc_year = doc_year or "ALL"
+                doc_school = doc_school or "ALL"
+                doc_std = doc_std or "ALL"
+                doc_sec = doc_sec or "ALL"
 
                 is_staff_or_admin = (user_role or "").strip().lower() in ["admin", "staff"]
 
-                # 1. COLLEGE CHECK (STRICT GUARDRAIL FOR ALL ROLES):
-                # User's college MUST match document college!
-                if user_college and user_college.strip() and user_college.upper() != "ALL":
-                    if not _colleges_match(user_college, doc_clg):
-                        print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' college '{doc_clg}' != User college '{user_college}'")
+                # 1. SCHOOL NAME CHECK (STRICT GUARDRAIL FOR ALL ROLES):
+                if user_school and user_school.strip() and user_school.upper() != "ALL":
+                    if not _schools_match(user_school, doc_school):
+                        print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' school '{doc_school}' != User school '{user_school}'")
                         return False
 
-                # 2. DEPARTMENT & YEAR CHECKS (STRICT FOR STUDENTS ONLY):
-                # Admin and Staff can query ALL departments and years within their college.
-                # Students can ONLY query their own matching department and year!
+                # 2. STANDARD & SECTION CHECKS (STRICT FOR STUDENTS ONLY):
                 if not is_staff_or_admin:
-                    if user_dept and user_dept.strip() and user_dept.upper() != "ALL":
-                        if not _depts_match(user_dept, doc_dept):
-                            print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' dept '{doc_dept}' != Student dept '{user_dept}'")
+                    if user_standard and user_standard.strip() and user_standard.upper() != "ALL":
+                        if not _standards_match(user_standard, doc_std):
+                            print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' standard '{doc_std}' != Student standard '{user_standard}'")
                             return False
 
-                    if user_year and user_year.strip() and user_year.upper() != "ALL":
-                        if not _years_match(user_year, doc_year):
-                            print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' year '{doc_year}' != Student year '{user_year}'")
+                    if user_section and user_section.strip() and user_section.upper() != "ALL":
+                        if not _sections_match(user_section, doc_sec):
+                            print(f"🚫 [RAG ACCESS REJECTED] File '{doc_name}' section '{doc_sec}' != Student section '{user_section}'")
                             return False
 
                 return True
@@ -755,6 +749,9 @@ Answer:"""
         self,
         query_text: str,
         history: str | list | None = None,
+        school_name: str | None = None,
+        standard: str | None = None,
+        section: str | None = None,
         college: str | None = None,
         department: str | None = None,
         year: str | None = None,
@@ -819,9 +816,9 @@ Answer:"""
         context_text, docs, sources_metadata = self._get_context_and_docs(
             search_query,
             k=k_value,
-            user_college=college,
-            user_dept=department,
-            user_year=year,
+            user_school=school_name if school_name is not None else college,
+            user_standard=standard if standard is not None else department,
+            user_section=section if section is not None else year,
             user_role=role
         )
 

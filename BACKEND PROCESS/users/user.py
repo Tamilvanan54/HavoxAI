@@ -1,3 +1,4 @@
+import re
 from database.connection import SessionLocal
 from database.models import User
 
@@ -7,7 +8,6 @@ def get_user_by_id(user_id):
     db = SessionLocal()
 
     try:
-
         user = db.query(User).filter(
             User.id == user_id
         ).first()
@@ -24,9 +24,9 @@ def get_user_by_id(user_id):
             "name": user.name,
             "email": user.email,
             "role": user.role,
-            "college": getattr(user, "college", "") or "",
-            "department": getattr(user, "department", "") or "",
-            "year": getattr(user, "year", "") or "",
+            "school_name": getattr(user, "school_name", "") or "",
+            "standard": getattr(user, "standard", "") or "",
+            "section": getattr(user, "section", "") or "",
             "created_at": str(user.created_at) if user.created_at else None,
             "last_login": str(user.last_login) if user.last_login else None,
         }
@@ -41,28 +41,32 @@ def get_user_by_id(user_id):
         db.close()
 
 
-import re
-
-def _colleges_match(c1: str | None, c2: str | None) -> bool:
-    if not c1:
+def _schools_match(s1_raw: str | None, s2_raw: str | None) -> bool:
+    if not s1_raw:
         return True
-    if not c2:
+    if not s2_raw:
         return False
-    s1 = (c1 or "").strip().lower()
-    s2 = (c2 or "").strip().lower()
+    s1 = (s1_raw or "").strip().lower()
+    s2 = (s2_raw or "").strip().lower()
     if s1 == "all":
         return True
     if s2 == "all":
         return False
     if not s1 or not s2:
         return False
-    
+
     norm1 = re.sub(r'[^a-zA-Z0-9]', '', s1)
     norm2 = re.sub(r'[^a-zA-Z0-9]', '', s2)
     if norm1 == norm2 or norm1 in norm2 or norm2 in norm1:
         return True
 
-    common_words = {"college", "engineering", "of", "technology", "institute", "science", "and", "autonomous", "erode", "coimbatore", "chennai", "madurai", "trichy", "salem"}
+    common_words = {
+        "school", "higher", "secondary", "matriculation", "senior",
+        "public", "vidyalaya", "academy", "international", "high",
+        "junior", "college", "anglo", "indian", "of", "and",
+        "chennai", "coimbatore", "madurai", "trichy", "salem",
+        "erode", "namakkal", "vellore", "tirunelveli", "tanjore"
+    }
     w1 = set(re.findall(r'[a-z0-9]+', s1)) - common_words
     w2 = set(re.findall(r'[a-z0-9]+', s2)) - common_words
 
@@ -71,22 +75,20 @@ def _colleges_match(c1: str | None, c2: str | None) -> bool:
 
     return False
 
-def get_all_users(college=None):
+
+def get_all_users(school_name=None):
 
     db = SessionLocal()
 
     try:
-
         users = db.query(User).all()
-
         result = []
 
         for user in users:
+            u_school = getattr(user, "school_name", "") or ""
 
-            u_clg = getattr(user, "college", "") or ""
-
-            if college and college.strip() and college.upper() != "ALL":
-                if not _colleges_match(college, u_clg):
+            if school_name and school_name.strip() and school_name.upper() != "ALL":
+                if not _schools_match(school_name, u_school):
                     continue
 
             result.append(
@@ -95,9 +97,9 @@ def get_all_users(college=None):
                     "name": user.name,
                     "email": user.email,
                     "role": user.role,
-                    "college": u_clg,
-                    "department": getattr(user, "department", "") or "",
-                    "year": getattr(user, "year", "") or ""
+                    "school_name": u_school,
+                    "standard": getattr(user, "standard", "") or "",
+                    "section": getattr(user, "section", "") or ""
                 }
             )
 
@@ -107,27 +109,22 @@ def get_all_users(college=None):
         db.close()
 
 
-
-
 def delete_user(user_id):
 
     db = SessionLocal()
 
     try:
-
         user = db.query(User).filter(
             User.id == user_id
         ).first()
 
         if not user:
-
             return {
                 "status": False,
                 "message": "User Not Found"
             }
 
         db.delete(user)
-
         db.commit()
 
         return {

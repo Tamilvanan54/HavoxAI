@@ -250,9 +250,9 @@ export default function Chat() {
         .join("\n");
     }
 
-    const userCollege = localStorage.getItem("college") || "";
-    const userDepartment = localStorage.getItem("department") || "";
-    const userYear = localStorage.getItem("year") || "";
+    const userSchool = localStorage.getItem("school_name") || localStorage.getItem("college") || "";
+    const userStandard = localStorage.getItem("standard") || localStorage.getItem("department") || "";
+    const userSection = localStorage.getItem("section") || localStorage.getItem("year") || "";
     const userRole = localStorage.getItem("role") || "";
 
     abortControllerRef.current = new AbortController();
@@ -266,9 +266,9 @@ export default function Chat() {
           query: currentMessage,
           history: recentHistory,
           model_name: (model === "Llama" || model === "Llama 3.2") ? "llama3.2:1b" : "qwen2.5:1.5b",
-          college: userCollege,
-          department: userDepartment,
-          year: userYear,
+          school_name: userSchool,
+          standard: userStandard,
+          section: userSection,
           role: userRole
         })
       });

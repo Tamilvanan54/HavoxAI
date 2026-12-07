@@ -100,6 +100,10 @@ export default function AdminUserProfile() {
     );
   }
 
+  const schoolName = user.school_name || user.college;
+  const standard = user.standard || user.department;
+  const section = user.section || user.year;
+
   return (
     <div
       style={{
@@ -165,9 +169,9 @@ export default function AdminUserProfile() {
           { label: "Name", value: user.name },
           { label: "Email", value: user.email },
           { label: "Role", value: user.role },
-          user.college && { label: "🏫 College", value: user.college },
-          user.department && { label: "📚 Department", value: user.department },
-          user.year && { label: "🎓 Year", value: user.year },
+          schoolName && { label: "🏫 School Name", value: schoolName },
+          standard && { label: "📚 Standard", value: standard },
+          section && { label: "🏷️ Section", value: section },
           { label: "Joined Date", value: formatDate(user.created_at) },
           { label: "Last Login", value: formatDate(user.last_login) },
         ]

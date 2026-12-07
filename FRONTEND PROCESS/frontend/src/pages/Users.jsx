@@ -13,7 +13,7 @@ export default function Users() {
   const [search, setSearch] =
     useState("");
 
-  const userCollege = localStorage.getItem("college") || "";
+  const userSchool = localStorage.getItem("school_name") || localStorage.getItem("college") || "";
 
   useEffect(() => {
 
@@ -26,8 +26,8 @@ export default function Users() {
     try {
 
       const params = {};
-      if (userCollege) {
-        params.college = userCollege;
+      if (userSchool) {
+        params.school_name = userSchool;
       }
 
       const response =

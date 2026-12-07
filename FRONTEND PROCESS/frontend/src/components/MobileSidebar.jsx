@@ -593,7 +593,7 @@ currentChatId
                 {role}
               </p>
 
-              {localStorage.getItem("college") && (
+              {(localStorage.getItem("school_name") || localStorage.getItem("college")) && (
                 <p
                   style={{
                     color: "#60a5fa",
@@ -604,9 +604,9 @@ currentChatId
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap"
                   }}
-                  title={localStorage.getItem("college")}
+                  title={localStorage.getItem("school_name") || localStorage.getItem("college")}
                 >
-                  🏫 {localStorage.getItem("college")}
+                  🏫 {localStorage.getItem("school_name") || localStorage.getItem("college")}
                 </p>
               )}
 

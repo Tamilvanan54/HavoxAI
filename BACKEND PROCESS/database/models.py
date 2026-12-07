@@ -51,17 +51,17 @@ class User(Base):
         nullable=False
     )
 
-    college = Column(
+    school_name = Column(
         String(150),
         nullable=True
     )
 
-    department = Column(
+    standard = Column(
         String(100),
         nullable=True
     )
 
-    year = Column(
+    section = Column(
         String(50),
         nullable=True
     )
@@ -328,19 +328,19 @@ class PDFDocument(Base):
         nullable=False
     )
 
-    college = Column(
+    school_name = Column(
         String(150),
         nullable=False,
         default="ALL"
     )
 
-    department = Column(
+    standard = Column(
         String(100),
         nullable=False,
         default="ALL"
     )
 
-    year = Column(
+    section = Column(
         String(50),
         nullable=False,
         default="ALL"

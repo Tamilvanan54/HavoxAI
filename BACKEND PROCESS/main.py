@@ -1,36 +1,29 @@
-from fastapi import FastAPI
-from fastapi import UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-
-from pydantic import BaseModel
-
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from monitoring.monitoring_controller import monitoring_dashboard
 from data_governance.governance_controller import get_policies
 
 from auth.signup import create_user
 from auth.login import login_user
-
 from auth.forgot_password import forgot_password
 from auth.reset_password import reset_password
 
 from chat.update_pin import update_pin
-
 from chat.save_chat import save_chat
 from chat.get_chats import get_chats
 from chat.delete_chat import delete_chat
-
-from rag.rag_client import ask_rag
-
 from chat.save_message import save_message
 from chat.get_messages import get_messages
+
+from rag.rag_client import ask_rag
 
 from feedback.get_feedback import get_feedback
 from feedback.save_feedback import save_feedback
 from feedback.get_feedbacks import get_all_feedbacks
 from feedback.update_feedback import update_feedback_status
-
 from feedback.correction import get_corrected_answer
 
 from users.profile import get_profile
@@ -40,20 +33,12 @@ from users.user import (
     delete_user
 )
 
-
 from logs.log_stats import get_login_stats
-
-
 from pdf.delete_pdf import delete_pdf
-
 
 import os
 import requests
 import re
-
-
-
-
 
 from create_tables import run_migrations
 
@@ -63,36 +48,22 @@ app = FastAPI()
 run_migrations()
 
 
-
-
-
-
 # ==========================
 # FEEDBACK UPDATE MODEL
 # ==========================
 
-
 class FeedbackUpdate(BaseModel):
-
     modified_answer: str | None = None
-
     status: str | None = None
 
 
 class ChatRequest(BaseModel):
-
     question: str
-
-
-
-
-
 
 
 # ==========================
 # CORS
 # ==========================
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -103,202 +74,108 @@ app.add_middleware(
 )
 
 
-
-
-
-
-
 # ==========================
 # HOME
 # ==========================
 
-
 @app.get("/")
 def home():
-
-
     return {
-
-
-        "message":
-
-        "College AI Backend Running"
-
-
+        "message": "School AI Backend Running"
     }
-
-
-
-
-
 
 
 # ==========================
 # SIGNUP
 # ==========================
 
-
 @app.post("/signup")
 def signup(
-
     name: str,
-
     email: str,
-
     password: str,
-
     role: str,
-
+    school_name: str | None = None,
+    standard: str | None = None,
+    section: str | None = None,
     college: str | None = None,
-
     department: str | None = None,
-
     year: str | None = None
-
 ):
-
-
     return create_user(
-
         name,
-
         email,
-
         password,
-
         role,
-
-        college,
-
-        department,
-
-        year
-
+        school_name if school_name is not None else college,
+        standard if standard is not None else department,
+        section if section is not None else year
     )
-
-
-
-
-
 
 
 # ==========================
 # LOGIN
 # ==========================
 
-
 @app.post("/login")
 def login(
-
     email: str,
-
-    password: str
-
+    password: str,
 ):
-
-
     return login_user(
-
         email,
-
         password
-
     )
-
-
-
-
-
-
 
 
 # ==========================
 # FORGOT PASSWORD
 # ==========================
 
-
 @app.post("/forgot-password")
 def forgot(
-
     email: str
-
 ):
-
-
     return forgot_password(
-
         email
-
     )
-
-
-
-
-
-
 
 
 # ==========================
 # RESET PASSWORD
 # ==========================
 
-
 @app.post("/reset-password")
 def reset(
-
     token: str,
-
     new_password: str
-
 ):
-
-
     return reset_password(
-
         token,
-
         new_password
-
     )
-
-
-
-
-
-
 
 
 # ==========================
 # PROFILE
 # ==========================
 
-
 @app.get("/profile")
 def profile(
-
     email: str
-
 ):
-
-
     return get_profile(
-
         email
-
     )
-
-
-
 
 
 # ==========================
 # USERS
 # ==========================
 
-
 @app.get("/users")
-def users(college: str | None = None):
-    return get_all_users(college=college)
+def users(school_name: str | None = None, college: str | None = None):
+    return get_all_users(school_name=school_name if school_name is not None else college)
 
 
 @app.get("/superadmin-overview")
@@ -308,51 +185,51 @@ def superadmin_overview():
     db = SessionLocal()
     try:
         all_users = db.query(User).all()
-        
-        # Calculate overall platform stats
-        total_students = sum(1 for u in all_users if u.role == "student")
-        total_staff = sum(1 for u in all_users if u.role == "staff")
-        total_admins = sum(1 for u in all_users if u.role == "admin")
 
-        # Group users by college / school
+        # Calculate overall platform stats
+        total_students = sum(1 for u in all_users if (u.role or "").lower() == "student")
+        total_staff = sum(1 for u in all_users if (u.role or "").lower() == "staff")
+        total_admins = sum(1 for u in all_users if (u.role or "").lower() == "admin")
+
+        # Group users by school_name
         inst_map = {}
         for u in all_users:
-            clg = (getattr(u, "college", "") or "").strip()
-            if not clg or clg.upper() == "ALL":
+            sch = (getattr(u, "school_name", "") or "").strip()
+            if not sch or sch.upper() == "ALL":
                 continue
-            
-            if clg not in inst_map:
-                inst_map[clg] = {
-                    "name": clg,
+
+            if sch not in inst_map:
+                inst_map[sch] = {
+                    "name": sch,
                     "students": 0,
                     "staff": 0,
                     "admins": 0,
                     "last_login": None,
-                    "type": "School" if ("school" in clg.lower() or (getattr(u, "department", "") or "").startswith("Class ")) else "College"
+                    "type": "School"
                 }
-            
+
             r = (u.role or "").lower()
             if r == "student":
-                inst_map[clg]["students"] += 1
+                inst_map[sch]["students"] += 1
             elif r == "staff":
-                inst_map[clg]["staff"] += 1
+                inst_map[sch]["staff"] += 1
             elif r == "admin":
-                inst_map[clg]["admins"] += 1
-            
+                inst_map[sch]["admins"] += 1
+
             u_last = getattr(u, "last_login", None) or getattr(u, "created_at", None)
             if u_last:
-                if not inst_map[clg]["last_login"] or str(u_last) > str(inst_map[clg]["last_login"]):
-                    inst_map[clg]["last_login"] = str(u_last)
+                if not inst_map[sch]["last_login"] or str(u_last) > str(inst_map[sch]["last_login"]):
+                    inst_map[sch]["last_login"] = str(u_last)
 
-        # Convert institutions map to list
-        institutions_list = []
+        # Convert schools map to list
+        schools_list = []
         idx = 1
         for name, data in inst_map.items():
-            institutions_list.append({
+            schools_list.append({
                 "id": idx,
                 "name": name,
-                "code": f"INST{idx:03d}",
-                "type": data["type"],
+                "code": f"SCH{idx:03d}",
+                "type": "School",
                 "plan": "Enterprise" if data["students"] > 50 else "Professional",
                 "status": "Active",
                 "students": data["students"],
@@ -365,13 +242,17 @@ def superadmin_overview():
         # Format user list for SuperAdmin table
         user_list = []
         for u in all_users:
-            if u.role == "superadmin":
+            if (u.role or "").lower() == "superadmin":
                 continue
+            sch_val = getattr(u, "school_name", "") or ""
             user_list.append({
                 "id": u.id,
                 "name": u.name or u.email.split("@")[0],
                 "email": u.email,
-                "institution": getattr(u, "college", "HavoxAI Platform") or "HavoxAI Platform",
+                "school_name": sch_val,
+                "institution": sch_val or "HavoxAI Platform",
+                "standard": getattr(u, "standard", "") or "",
+                "section": getattr(u, "section", "") or "",
                 "role": (u.role or "student").capitalize(),
                 "status": "Active",
                 "lastLogin": str(u.last_login) if u.last_login else "Recent"
@@ -379,12 +260,13 @@ def superadmin_overview():
 
         return {
             "status": True,
-            "total_institutions": len(institutions_list),
-            "active_institutions": len(institutions_list),
+            "total_institutions": len(schools_list),
+            "active_institutions": len(schools_list),
             "total_students": total_students,
             "total_staff": total_staff,
+            "total_admins": total_admins,
             "total_users": len(user_list),
-            "institutions": institutions_list,
+            "institutions": schools_list,
             "users": user_list
         }
     except Exception as e:
@@ -394,59 +276,30 @@ def superadmin_overview():
         db.close()
 
 
-
-
-
 # ==========================
 # USER PROFILE BY ID (Admin)
 # ==========================
 
-
 @app.get("/user-profile/{user_id}")
 def user_profile_by_id(user_id: int):
-
     return get_user_by_id(user_id)
-
-
-
-
-
 
 
 # ==========================
 # DELETE USER
 # ==========================
 
-
 @app.delete("/delete-user/{user_id}")
-def remove_user(
-
-    user_id:int
-
-):
-
-
-    return delete_user(
-
-        user_id
-
-    )
-
-
-
-
-
+def remove_user(user_id: int):
+    return delete_user(user_id)
 
 
 # ==========================
 # LOGS
 # ==========================
 
-
 @app.get("/logs")
 def logs():
-
-
     return get_login_stats()
 
 
@@ -456,7 +309,6 @@ def logs():
 
 @app.get("/monitoring")
 def monitoring():
-
     return monitoring_dashboard()
 
 
@@ -466,110 +318,58 @@ def monitoring():
 
 @app.get("/governance")
 def governance():
-
     return get_policies()
+
 
 # ==========================
 # SAVE FEEDBACK
 # ==========================
 
-
 @app.post("/feedback")
 def feedback(
-
-    question:str,
-
-    answer:str,
-
-    feedback:str,
-
-    reported_by:str
-
+    question: str,
+    answer: str,
+    feedback: str,
+    reported_by: str
 ):
-
-
     return save_feedback(
-
         question,
-
         answer,
-
         feedback,
-
         reported_by
-
     )
-
-
-
-
-
 
 
 # ==========================
 # GET ALL FEEDBACKS
 # ==========================
 
-
 @app.get("/feedbacks")
 def feedbacks():
-
-
     return get_all_feedbacks()
-
-
-
-
-
 
 
 # ==========================
 # GET SINGLE FEEDBACK
 # ==========================
 
-
 @app.get("/feedbacks/{feedback_id}")
-def single_feedback(
-
-    feedback_id:int
-
-):
-
-
-    return get_feedback(
-
-        feedback_id
-
-    )
-
-
-
-
-
-
+def single_feedback(feedback_id: int):
+    return get_feedback(feedback_id)
 
 
 # ==========================
 # UPDATE FEEDBACK
 # ==========================
 
-
 @app.put("/feedbacks/{feedback_id}")
 def update_feedback(
-
-    feedback_id:int,
-
-    data:FeedbackUpdate
-
+    feedback_id: int,
+    data: FeedbackUpdate
 ):
-
-
     return update_feedback_status(
-
         feedback_id,
-
         data.modified_answer
-
     )
 
 
@@ -592,25 +392,26 @@ def delete_feedback(feedback_id: int):
         return {"status": False, "message": str(e)}
 
 
-
-
-
-
-
-
-
-from fastapi import Form
+# ==========================
+# UPLOAD PDF
+# ==========================
 
 @app.post("/upload-pdf")
 async def upload_pdf(
     pdf: UploadFile = File(...),
-    college: str = Form("ALL"),
-    department: str = Form("ALL"),
-    year: str = Form("ALL"),
+    school_name: str | None = Form(None),
+    standard: str | None = Form(None),
+    section: str | None = Form(None),
+    college: str | None = Form(None),
+    department: str | None = Form(None),
+    year: str | None = Form(None),
     uploaded_by: str = Form(None)
 ):
     import fitz  # PyMuPDF
-    import re
+
+    final_school = (school_name if school_name is not None else college) or "ALL"
+    final_standard = (standard if standard is not None else department) or "ALL"
+    final_section = (section if section is not None else year) or "ALL"
 
     page_count = 0
     safe_filename = "document.pdf"
@@ -626,14 +427,16 @@ async def upload_pdf(
 
         # 2. Filename sanitization
         clean_base = re.sub(r'[^a-zA-Z0-9_.-]', '_', os.path.basename(pdf.filename))
-        college_clean = re.sub(r'[^a-zA-Z0-9]', '', college or "ALL")
-        dept_clean = re.sub(r'[^a-zA-Z0-9]', '', department or "ALL")
-        year_clean = re.sub(r'[^a-zA-Z0-9]', '', year or "ALL")
+        school_clean = re.sub(r'[^a-zA-Z0-9]', '', final_school or "ALL")
+        std_clean = re.sub(r'[^a-zA-Z0-9]', '', final_standard or "ALL")
+        sec_clean = re.sub(r'[^a-zA-Z0-9]', '', final_section or "ALL")
 
-        if college_clean != "ALL" and dept_clean != "ALL" and year_clean != "ALL":
-            safe_filename = f"{college_clean}_{dept_clean}_{year_clean}_{clean_base}"
-        elif dept_clean != "ALL" and year_clean != "ALL":
-            safe_filename = f"{dept_clean}_{year_clean}_{clean_base}"
+        if school_clean != "ALL" and std_clean != "ALL" and sec_clean != "ALL":
+            safe_filename = f"{school_clean}_{std_clean}_{sec_clean}_{clean_base}"
+        elif school_clean != "ALL" and std_clean != "ALL":
+            safe_filename = f"{school_clean}_{std_clean}_{clean_base}"
+        elif std_clean != "ALL" and sec_clean != "ALL":
+            safe_filename = f"{std_clean}_{sec_clean}_{clean_base}"
         else:
             safe_filename = clean_base
 
@@ -691,26 +494,26 @@ async def upload_pdf(
             from database.models import PDFDocument, User
             db = SessionLocal()
 
-            # If college is ALL or not set, look up uploader's college
-            if (not college or college == "ALL") and uploaded_by:
+            # If school_name is ALL or not set, look up uploader's school_name
+            if (not final_school or final_school == "ALL") and uploaded_by:
                 u = db.query(User).filter(User.email == uploaded_by).first()
-                if u and u.college:
-                    college = u.college
+                if u and u.school_name:
+                    final_school = u.school_name
 
             existing = db.query(PDFDocument).filter(PDFDocument.filename == safe_filename).first()
             if existing:
                 existing.original_name = pdf.filename
-                existing.college = college or "ALL"
-                existing.department = department or "ALL"
-                existing.year = year or "ALL"
+                existing.school_name = final_school or "ALL"
+                existing.standard = final_standard or "ALL"
+                existing.section = final_section or "ALL"
                 existing.uploaded_by = uploaded_by
             else:
                 pdf_doc = PDFDocument(
                     filename=safe_filename,
                     original_name=pdf.filename,
-                    college=college or "ALL",
-                    department=department or "ALL",
-                    year=year or "ALL",
+                    school_name=final_school or "ALL",
+                    standard=final_standard or "ALL",
+                    section=final_section or "ALL",
                     uploaded_by=uploaded_by
                 )
                 db.add(pdf_doc)
@@ -719,13 +522,17 @@ async def upload_pdf(
         except Exception as db_err:
             print(f"⚠️ DB PDF Record note: {db_err}")
 
-
         # Trigger ingest on RAG service synchronously so RAG indexing completes before return
         try:
             print(f"⏳ Calling RAG ingest for {safe_filename}...")
             resp = requests.post(
                 "http://127.0.0.1:8001/api/ingest",
-                json={"filename": safe_filename, "college": college, "department": department, "year": year},
+                json={
+                    "filename": safe_filename,
+                    "school_name": final_school,
+                    "standard": final_standard,
+                    "section": final_section
+                },
                 timeout=120
             )
             if resp.status_code == 200:
@@ -737,11 +544,11 @@ async def upload_pdf(
 
         return {
             "status": True,
-            "message": f"PDF Uploaded successfully for {college} - {department} - {year}!",
+            "message": f"PDF Uploaded successfully for {final_school} - {final_standard} - {final_section}!",
             "filename": safe_filename,
-            "college": college,
-            "department": department,
-            "year": year,
+            "school_name": final_school,
+            "standard": final_standard,
+            "section": final_section,
             "pages": page_count,
             "ingested": True
         }
@@ -755,53 +562,57 @@ async def upload_pdf(
         }
 
 
-def _norm_college(c: str | None) -> str:
+def _norm_school(c: str | None) -> str:
     if not c:
         return "ALL"
     s = re.sub(r'[^a-zA-Z0-9]', '', str(c)).upper()
     return s if s else "ALL"
 
-def _norm_dept(d: str | None) -> str:
+
+def _norm_standard(d: str | None) -> str:
     if not d:
         return "ALL"
     s = str(d).strip().upper()
-    match = re.search(r'^[A-Z0-9]+', s)
-    if match and match.group(0) in ["CSE", "ECE", "EEE", "MECH", "IT", "CIVIL", "AIDS", "AIML", "CSBS", "MCT", "CHEM", "BIO", "AERO", "AUTO", "MARINE", "PROD", "TEXTILE", "ENV", "FOOD", "INSTRU", "INDUSTRIAL", "PETRO", "MINING", "METALLURGY", "ROBOTICS"]:
-        return match.group(0)
-    if "AIML" in s or "MACHINE" in s:
-        return "AIML"
-    if "AIDS" in s or "DATA SCIENCE" in s:
-        return "AIDS"
-    return re.sub(r'[^a-zA-Z0-9]', '', s)
+    if s == "ALL":
+        return "ALL"
+    m = re.search(r'\b(1[0-2]|[1-9])(?:ST|ND|RD|TH)?\b', s)
+    if m:
+        return f"STD_{m.group(1)}"
+    return re.sub(r'[^A-Z0-9]', '', s) or "ALL"
 
-def _norm_year(y: str | None) -> str:
+
+def _norm_section(y: str | None) -> str:
     if not y:
         return "ALL"
-    s = str(y).lower()
-    if "1" in s:
-        return "1ST YEAR"
-    if "2" in s:
-        return "2ND YEAR"
-    if "3" in s:
-        return "3RD YEAR"
-    if "4" in s:
-        return "4TH YEAR"
-    return s.upper().strip()
+    s = str(y).strip().upper()
+    if s == "ALL":
+        return "ALL"
+    m = re.search(r'\b([A-D])\b', s)
+    if m:
+        return m.group(1)
+    return s
 
-def _colleges_match(c1: str | None, c2: str | None) -> bool:
-    if not c1 or c1.strip().upper() == "ALL":
+
+def _schools_match(s1_raw: str | None, s2_raw: str | None) -> bool:
+    if not s1_raw or s1_raw.strip().upper() == "ALL":
         return True
-    if not c2 or c2.strip().upper() == "ALL":
+    if not s2_raw or s2_raw.strip().upper() == "ALL":
         return False
-    s1 = c1.strip().lower()
-    s2 = c2.strip().lower()
-    
+    s1 = s1_raw.strip().lower()
+    s2 = s2_raw.strip().lower()
+
     norm1 = re.sub(r'[^a-zA-Z0-9]', '', s1)
     norm2 = re.sub(r'[^a-zA-Z0-9]', '', s2)
     if norm1 == norm2 or norm1 in norm2 or norm2 in norm1:
         return True
 
-    common_words = {"college", "engineering", "of", "technology", "institute", "science", "and", "autonomous", "erode", "coimbatore", "chennai", "madurai", "trichy", "salem"}
+    common_words = {
+        "school", "higher", "secondary", "matriculation", "senior",
+        "public", "vidyalaya", "academy", "international", "high",
+        "junior", "college", "anglo", "indian", "of", "and",
+        "chennai", "coimbatore", "madurai", "trichy", "salem",
+        "erode", "namakkal", "vellore", "tirunelveli", "tanjore"
+    }
     w1 = set(re.findall(r'[a-z0-9]+', s1)) - common_words
     w2 = set(re.findall(r'[a-z0-9]+', s2)) - common_words
 
@@ -810,31 +621,30 @@ def _colleges_match(c1: str | None, c2: str | None) -> bool:
 
     return False
 
-def _depts_match(d1: str | None, d2: str | None) -> bool:
+
+def _standards_match(d1: str | None, d2: str | None) -> bool:
     if not d1 or d1.strip().upper() == "ALL":
         return True
     if not d2 or d2.strip().upper() == "ALL":
         return True
-    s1 = _norm_dept(d1)
-    s2 = _norm_dept(d2)
+    s1 = _norm_standard(d1)
+    s2 = _norm_standard(d2)
     if not s1 or not s2 or s1 == "ALL" or s2 == "ALL":
         return True
-    if s1 == s2 or s1 in s2 or s2 in s1:
-        return True
-    return False
+    return s1 == s2
 
-def _years_match(y1: str | None, y2: str | None) -> bool:
+
+def _sections_match(y1: str | None, y2: str | None) -> bool:
     if not y1 or y1.strip().upper() == "ALL":
         return True
     if not y2 or y2.strip().upper() == "ALL":
         return True
-    s1 = _norm_year(y1)
-    s2 = _norm_year(y2)
+    s1 = _norm_section(y1)
+    s2 = _norm_section(y2)
     if not s1 or not s2 or s1 == "ALL" or s2 == "ALL":
         return True
-    if s1 == s2:
-        return True
-    return False
+    return s1 == s2
+
 
 # ==========================
 # GET PDFS
@@ -842,11 +652,18 @@ def _years_match(y1: str | None, y2: str | None) -> bool:
 
 @app.get("/pdfs")
 def get_pdfs(
+    school_name: str | None = None,
+    standard: str | None = None,
+    section: str | None = None,
     college: str | None = None,
     department: str | None = None,
     year: str | None = None,
     role: str | None = None
 ):
+    final_school = school_name if school_name is not None else college
+    final_standard = standard if standard is not None else department
+    final_section = section if section is not None else year
+
     try:
         backend_dir = os.path.abspath(os.path.dirname(__file__))
         search_dirs = [
@@ -871,7 +688,7 @@ def get_pdfs(
 
         all_files = list(all_files_set)
 
-        # Query database for college, department & year metadata if available
+        # Query database for school_name, standard & section metadata if available
         db_metadata = {}
         try:
             from database.connection import SessionLocal
@@ -880,9 +697,9 @@ def get_pdfs(
             docs = db.query(PDFDocument).all()
             for doc in docs:
                 db_metadata[doc.filename] = {
-                    "college": getattr(doc, "college", "ALL") or "ALL",
-                    "department": doc.department or "ALL",
-                    "year": doc.year or "ALL",
+                    "school_name": getattr(doc, "school_name", "ALL") or "ALL",
+                    "standard": getattr(doc, "standard", "ALL") or "ALL",
+                    "section": getattr(doc, "section", "ALL") or "ALL",
                     "original_name": doc.original_name
                 }
             db.close()
@@ -892,41 +709,44 @@ def get_pdfs(
         structured_files = []
         for fname in all_files:
             info = db_metadata.get(fname, {})
-            doc_college = info.get("college") or "ALL"
-            doc_dept = info.get("department") or "ALL"
-            doc_year = info.get("year") or "ALL"
+            doc_school = info.get("school_name") or "ALL"
+            doc_std = info.get("standard") or "ALL"
+            doc_sec = info.get("section") or "ALL"
 
-            if doc_college == "ALL" or doc_dept == "ALL" or doc_year == "ALL":
+            if doc_school == "ALL" or doc_std == "ALL" or doc_sec == "ALL":
                 try:
                     import sys
                     rag_path = os.path.abspath(os.path.join(backend_dir, "..", "RAG PROCESS"))
                     if rag_path not in sys.path:
                         sys.path.insert(0, rag_path)
-                    from main import parse_pdf_college_dept_year
-                    pc, pd, py = parse_pdf_college_dept_year(fname)
-                    if doc_college == "ALL": doc_college = pc
-                    if doc_dept == "ALL": doc_dept = pd
-                    if doc_year == "ALL": doc_year = py
+                    from main import parse_pdf_school_standard_section
+                    ps, pstd, psec = parse_pdf_school_standard_section(fname)
+                    if doc_school == "ALL":
+                        doc_school = ps
+                    if doc_std == "ALL":
+                        doc_std = pstd
+                    if doc_sec == "ALL":
+                        doc_sec = psec
                 except Exception:
                     pass
 
-            # 1. Filtering by College for ALL users
-            if college and college.strip() and college.upper() != "ALL":
-                if not _colleges_match(college, doc_college):
+            # 1. Filtering by School Name for ALL users
+            if final_school and final_school.strip() and final_school.upper() != "ALL":
+                if not _schools_match(final_school, doc_school):
                     continue
 
-            # 2. Filtering for Students (Department & Year)
+            # 2. Filtering for Students (Standard & Section)
             if role == "student":
-                if department and not _depts_match(department, doc_dept):
+                if final_standard and not _standards_match(final_standard, doc_std):
                     continue
-                if year and not _years_match(year, doc_year):
+                if final_section and not _sections_match(final_section, doc_sec):
                     continue
 
             structured_files.append({
                 "filename": fname,
-                "college": doc_college,
-                "department": doc_dept,
-                "year": doc_year
+                "school_name": doc_school,
+                "standard": doc_std,
+                "section": doc_sec
             })
 
         file_names = [item["filename"] for item in structured_files]
@@ -945,39 +765,21 @@ def get_pdfs(
         }
 
 
-
-
-
 # ==========================
 # FEEDBACK CORRECTION API
 # ==========================
 
 @app.get("/feedback-correction")
-def feedback_correction(
-
-    question: str
-
-):
-
-    return get_corrected_answer(
-
-        question
-
-    )
-
-
-
+def feedback_correction(question: str):
+    return get_corrected_answer(question)
 
 
 # ==========================
 # DELETE PDF
 # ==========================
 
-
 @app.delete("/delete-pdf")
-def remove_pdf(
-    filename: str
-):
+def remove_pdf(filename: str):
     res = delete_pdf(filename)
     try:
         requests.post(
@@ -988,6 +790,8 @@ def remove_pdf(
     except Exception as e:
         print(f"Failed to trigger RAG doc deletion: {e}")
     return res
+
+
 # ==========================
 # VIEW PDF
 # ==========================
@@ -1012,9 +816,6 @@ def view_pdf(filename: str):
     raise HTTPException(status_code=404, detail="File not found")
 
 
-
-
-
 # ===== CHAT ENDPOINTS =====
 
 @app.post("/save-chat")
@@ -1022,7 +823,6 @@ def create_chat(
     email: str,
     title: str
 ):
-
     return save_chat(
         email,
         title
@@ -1033,7 +833,6 @@ def create_chat(
 def load_chats(
     email: str
 ):
-
     return get_chats(
         email
     )
@@ -1043,7 +842,6 @@ def load_chats(
 def remove_chat(
     chat_id: int
 ):
-
     return delete_chat(
         chat_id
     )
@@ -1051,23 +849,14 @@ def remove_chat(
 
 @app.post("/save-message")
 def create_message(
-
     session_id: int,
-
     sender: str,
-
-    message: str
-
+    message: str,
 ):
-
     return save_message(
-
         session_id,
-
         sender,
-
         message
-
     )
 
 
@@ -1075,32 +864,22 @@ def create_message(
 def load_messages(
     session_id: int
 ):
-
     return get_messages(
         session_id
     )
 
-@app.put("/pin-chat")
-def pin_chat(
-    chat_id:int
-):
 
-    return update_pin(
-        chat_id
-    )
+@app.put("/pin-chat")
+def pin_chat(chat_id: int):
+    return update_pin(chat_id)
+
 
 # ==========================
 # RAG CHAT
 # ==========================
 
-class ChatRequest(BaseModel):
-
-    question: str
-
-
 @app.post("/chat")
 def chat(data: ChatRequest):
-
     return ask_rag(
         data.question
     )

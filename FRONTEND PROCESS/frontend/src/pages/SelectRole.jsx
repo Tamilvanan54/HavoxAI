@@ -93,7 +93,7 @@ export default function SelectRole() {
               <div style={{ textAlign: "left" }}>
                 <div style={{ fontWeight: "600", fontSize: "16px", color: "white" }}>Student</div>
                 <div style={{ fontSize: "12px", color: "#9ca3af", marginTop: "2px" }}>
-                  Ask questions & view study materials for your department
+                  Ask questions & view study materials for your standard & section
                 </div>
               </div>
             </div>

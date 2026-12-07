@@ -2,15 +2,29 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
 
+const STANDARDS = [
+  "1st Standard",
+  "2nd Standard",
+  "3rd Standard",
+  "4th Standard",
+  "5th Standard",
+  "6th Standard",
+  "7th Standard",
+  "8th Standard",
+  "9th Standard",
+  "10th Standard",
+  "11th Standard",
+  "12th Standard",
+];
+
+const SECTIONS = ["A", "B", "C", "D"];
+
 export default function Library() {
   const role = (localStorage.getItem("role") || "").toLowerCase().trim();
-  const userDept = localStorage.getItem("department") || "CSE";
-  const userYr = localStorage.getItem("year") || "3rd Year";
-  const userCollege = localStorage.getItem("college") || "";
+  const userStandard = localStorage.getItem("standard") || localStorage.getItem("department") || "";
+  const userSection = localStorage.getItem("section") || localStorage.getItem("year") || "";
+  const userSchool = localStorage.getItem("school_name") || localStorage.getItem("college") || "";
   const userEmail = localStorage.getItem("email") || "";
-
-  const isSchool = (userDept && userDept.startsWith("Class ")) ||
-                   (userCollege && userCollege.toLowerCase().includes("school"));
 
   const isStudent = role === "student";
   const isStaffOrAdmin = role === "admin" || role === "staff";
@@ -19,9 +33,8 @@ export default function Library() {
   const [pdfs, setPdfs] = useState([]);
   const [pdfDetails, setPdfDetails] = useState([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadDept, setUploadDept] = useState(isSchool ? "Class 10" : "CSE");
-  const [uploadYear, setUploadYear] = useState("3rd Year");
-  const [customUploadDept, setCustomUploadDept] = useState("");
+  const [uploadStandard, setUploadStandard] = useState("10th Standard");
+  const [uploadSection, setUploadSection] = useState("ALL");
 
   useEffect(() => {
     fetchPDFs();
@@ -30,14 +43,12 @@ export default function Library() {
   const fetchPDFs = async () => {
     try {
       const params = {};
-      if (userCollege) {
-        params.college = userCollege;
+      if (userSchool) {
+        params.school_name = userSchool;
       }
       if (isStudent) {
-        params.department = userDept;
-        if (!isSchool) {
-          params.year = userYr;
-        }
+        params.standard = userStandard;
+        params.section = userSection;
         params.role = "student";
       }
 
@@ -48,7 +59,7 @@ export default function Library() {
         setPdfs(response.data.files);
       } else {
         setPdfs(response.data.files || []);
-        setPdfDetails((response.data.files || []).map((f) => ({ filename: f, department: "ALL", year: "ALL" })));
+        setPdfDetails((response.data.files || []).map((f) => ({ filename: f, standard: "ALL", section: "ALL" })));
       }
     } catch (error) {
       console.error("Fetch PDFs Error:", error);
@@ -61,14 +72,11 @@ export default function Library() {
       return;
     }
 
-    const finalDept = uploadDept === "Other" ? (customUploadDept.trim() || "Other") : uploadDept;
-    const finalYear = isSchool ? "ALL" : uploadYear;
-
     const formData = new FormData();
     formData.append("pdf", file);
-    formData.append("college", userCollege || "ALL");
-    formData.append("department", finalDept);
-    formData.append("year", finalYear);
+    formData.append("school_name", userSchool || "ALL");
+    formData.append("standard", uploadStandard);
+    formData.append("section", uploadSection);
     formData.append("uploaded_by", userEmail);
 
     try {
@@ -82,8 +90,7 @@ export default function Library() {
       } else {
         await fetchPDFs();
         setFile(null);
-        setCustomUploadDept("");
-        alert(`PDF Uploaded & processed for ${finalDept}${!isSchool ? ` - ${finalYear}` : ""}!`);
+        alert(`PDF Uploaded & processed for ${uploadStandard} - Section ${uploadSection}!`);
       }
     } catch (error) {
       console.error("PDF UPLOAD ERROR:", error);
@@ -124,7 +131,11 @@ export default function Library() {
           </h1>
           {isStudent && (
             <p style={{ margin: 0, color: "#9ca3af", fontSize: "14px" }}>
-              Showing study materials for <strong style={{ color: "#38bdf8" }}>{userDept}{!isSchool && userYr ? ` — ${userYr}` : ""}</strong>
+              Showing study materials for{" "}
+              <strong style={{ color: "#38bdf8" }}>
+                {userStandard || "All Standards"}
+                {userSection ? ` — Section ${userSection}` : ""}
+              </strong>
             </p>
           )}
         </div>
@@ -148,112 +159,47 @@ export default function Library() {
           <div style={{ display: "flex", gap: "15px", flexWrap: "wrap", alignItems: "center", marginBottom: "15px" }}>
             <div>
               <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-                {isSchool ? "Select Class" : "Select Department"}
+                Select Standard
               </label>
-              {isSchool ? (
-                <select
-                  value={uploadDept.startsWith("Class ") ? uploadDept : "Class 10"}
-                  onChange={(e) => setUploadDept(e.target.value)}
-                  style={{
-                    padding: "10px 14px",
-                    background: "#171717",
-                    color: "white",
-                    border: "1px solid #404040",
-                    borderRadius: "8px"
-                  }}
-                >
-                  <option value="Class 6">Class 6</option>
-                  <option value="Class 7">Class 7</option>
-                  <option value="Class 8">Class 8</option>
-                  <option value="Class 9">Class 9</option>
-                  <option value="Class 10">Class 10</option>
-                  <option value="Class 11">Class 11</option>
-                  <option value="Class 12">Class 12</option>
-                </select>
-              ) : (
-                <select
-                  value={uploadDept}
-                  onChange={(e) => setUploadDept(e.target.value)}
-                  style={{
-                    padding: "10px 14px",
-                    background: "#171717",
-                    color: "white",
-                    border: "1px solid #404040",
-                    borderRadius: "8px"
-                  }}
-                >
-                  <option value="CSE">CSE (Computer Science & Engineering)</option>
-                  <option value="IT">IT (Information Technology)</option>
-                  <option value="ECE">ECE (Electronics & Communication Engineering)</option>
-                  <option value="EEE">EEE (Electrical & Electronics Engineering)</option>
-                  <option value="MECH">MECH (Mechanical Engineering)</option>
-                  <option value="CIVIL">CIVIL (Civil Engineering)</option>
-                  <option value="AIDS">AIDS (Artificial Intelligence & Data Science)</option>
-                  <option value="AIML">AIML (Artificial Intelligence & Machine Learning)</option>
-                  <option value="Chemical Engineering">Chemical Engineering</option>
-                  <option value="Bio-Technology">Bio-Technology</option>
-                  <option value="Aerospace Engineering">Aerospace Engineering</option>
-                  <option value="Automobile Engineering">Automobile Engineering</option>
-                  <option value="Marine Engineering">Marine Engineering</option>
-                  <option value="Production Engineering">Production Engineering</option>
-                  <option value="Textile Technology">Textile Technology</option>
-                  <option value="Environmental Engineering">Environmental Engineering</option>
-                  <option value="Food Technology">Food Technology</option>
-                  <option value="Instrumentation Engineering">Instrumentation Engineering</option>
-                  <option value="Industrial Engineering">Industrial Engineering</option>
-                  <option value="Petroleum Engineering">Petroleum Engineering</option>
-                  <option value="Mining Engineering">Mining Engineering</option>
-                  <option value="Metallurgical Engineering">Metallurgical Engineering</option>
-                  <option value="Robotics & Automation">Robotics & Automation</option>
-                  <option value="CSBS">CSBS (Computer Science & Business Systems)</option>
-                  <option value="MCT">MCT (Mechatronics)</option>
-                  <option value="Other">Other</option>
-                </select>
-              )}
-              {uploadDept === "Other" && !isSchool && (
-                <input
-                  type="text"
-                  placeholder="Enter custom department..."
-                  value={customUploadDept}
-                  onChange={(e) => setCustomUploadDept(e.target.value)}
-                  style={{
-                    display: "block",
-                    marginTop: "8px",
-                    padding: "8px 12px",
-                    background: "#171717",
-                    color: "white",
-                    border: "1px solid #404040",
-                    borderRadius: "8px",
-                    fontSize: "13px",
-                    width: "220px"
-                  }}
-                />
-              )}
+              <select
+                value={uploadStandard}
+                onChange={(e) => setUploadStandard(e.target.value)}
+                style={{
+                  padding: "10px 14px",
+                  background: "#171717",
+                  color: "white",
+                  border: "1px solid #404040",
+                  borderRadius: "8px"
+                }}
+              >
+                {STANDARDS.map((std) => (
+                  <option key={std} value={std}>{std}</option>
+                ))}
+                <option value="ALL">All Standards</option>
+              </select>
             </div>
 
-            {!isSchool && (
-              <div>
-                <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-                  Select Year
-                </label>
-                <select
-                  value={uploadYear}
-                  onChange={(e) => setUploadYear(e.target.value)}
-                  style={{
-                    padding: "10px 14px",
-                    background: "#171717",
-                    color: "white",
-                    border: "1px solid #404040",
-                    borderRadius: "8px"
-                  }}
-                >
-                  <option value="1st Year">1st Year</option>
-                  <option value="2nd Year">2nd Year</option>
-                  <option value="3rd Year">3rd Year</option>
-                  <option value="4th Year">4th Year</option>
-                </select>
-              </div>
-            )}
+            <div>
+              <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
+                Select Section
+              </label>
+              <select
+                value={uploadSection}
+                onChange={(e) => setUploadSection(e.target.value)}
+                style={{
+                  padding: "10px 14px",
+                  background: "#171717",
+                  color: "white",
+                  border: "1px solid #404040",
+                  borderRadius: "8px"
+                }}
+              >
+                {SECTIONS.map((sec) => (
+                  <option key={sec} value={sec}>Section {sec}</option>
+                ))}
+                <option value="ALL">All Sections</option>
+              </select>
+            </div>
 
             <div style={{ flex: 1, minWidth: "220px" }}>
               <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
@@ -302,79 +248,65 @@ export default function Library() {
         </h2>
 
         {pdfDetails.length > 0 ? (
-          pdfDetails.map((item, index) => (
-            <div
-              key={index}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                background: "#171717",
-                border: "1px solid #333",
-                padding: "16px",
-                borderRadius: "12px",
-                marginBottom: "12px"
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                <span style={{ fontSize: "24px" }}>📄</span>
-                <div>
-                  <div style={{ fontWeight: "600", fontSize: "15px", color: "white" }}>
-                    {item.filename}
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
-                    <span
-                      style={{
-                        background: "#1e3a8a",
-                        color: "#93c5fd",
-                        padding: "2px 8px",
-                        borderRadius: "6px",
-                        fontSize: "11px",
-                        fontWeight: "500"
-                      }}
-                    >
-                      {item.department || "ALL"}
-                    </span>
-                    {!isSchool && item.year && item.year !== "ALL" && (
+          pdfDetails.map((item, index) => {
+            const stdVal = item.standard || item.department || "ALL";
+            const secVal = item.section || item.year || "ALL";
+            return (
+              <div
+                key={index}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  background: "#171717",
+                  border: "1px solid #333",
+                  padding: "16px",
+                  borderRadius: "12px",
+                  marginBottom: "12px"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                  <span style={{ fontSize: "24px" }}>📄</span>
+                  <div>
+                    <div style={{ fontWeight: "600", fontSize: "15px", color: "white" }}>
+                      {item.filename}
+                    </div>
+                    <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
                       <span
                         style={{
-                          background: "#065f46",
-                          color: "#6ee7b7",
+                          background: "#1e3a8a",
+                          color: "#93c5fd",
                           padding: "2px 8px",
                           borderRadius: "6px",
                           fontSize: "11px",
                           fontWeight: "500"
                         }}
                       >
-                        {item.year}
+                        {stdVal}
                       </span>
-                    )}
+                      {secVal && secVal !== "ALL" && (
+                        <span
+                          style={{
+                            background: "#065f46",
+                            color: "#6ee7b7",
+                            padding: "2px 8px",
+                            borderRadius: "6px",
+                            fontSize: "11px",
+                            fontWeight: "500"
+                          }}
+                        >
+                          Section {secVal}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                <button
-                  onClick={() => window.open(`${API_BASE_URL}/view-pdf/${item.filename}`, "_blank")}
-                  style={{
-                    background: "#2563eb",
-                    color: "white",
-                    border: "none",
-                    padding: "8px 16px",
-                    borderRadius: "8px",
-                    cursor: "pointer",
-                    fontWeight: "500",
-                    fontSize: "13px"
-                  }}
-                >
-                  View PDF
-                </button>
-
-                {isStaffOrAdmin && (
+                <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                   <button
-                    onClick={() => deletePDF(item.filename)}
+                    onClick={() => window.open(`${API_BASE_URL}/view-pdf/${item.filename}`, "_blank")}
                     style={{
-                      background: "#dc2626",
+                      background: "#2563eb",
                       color: "white",
                       border: "none",
                       padding: "8px 16px",
@@ -384,12 +316,30 @@ export default function Library() {
                       fontSize: "13px"
                     }}
                   >
-                    Delete
+                    View PDF
                   </button>
-                )}
+
+                  {isStaffOrAdmin && (
+                    <button
+                      onClick={() => deletePDF(item.filename)}
+                      style={{
+                        background: "#dc2626",
+                        color: "white",
+                        border: "none",
+                        padding: "8px 16px",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                        fontWeight: "500",
+                        fontSize: "13px"
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div style={{ textAlign: "center", padding: "30px", color: "#9ca3af" }}>
             No study material documents available for this selection.
