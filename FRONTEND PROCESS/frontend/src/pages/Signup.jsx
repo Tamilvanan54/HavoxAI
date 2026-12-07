@@ -4,66 +4,22 @@ import axios from "axios";
 import { API_BASE_URL } from "../config/api";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 
-const TN_COLLEGES = [
-  "Anna University, Chennai",
-  "IIT Madras",
-  "NIT Trichy (National Institute of Technology)",
-  "VIT (Vellore Institute of Technology)",
-  "SRM Institute of Science and Technology",
-  "Amrita School of Engineering",
-  "PSG College of Technology, Coimbatore",
-  "SSN College of Engineering, Chennai",
-  "Coimbatore Institute of Technology",
-  "Thiagarajar College of Engineering, Madurai",
-  "Kumaraguru College of Technology, Coimbatore",
-  "Kongu Engineering College, Erode",
-  "Bannari Amman Institute of Technology",
-  "Sri Venkateswara College of Engineering",
-  "Rajalakshmi Engineering College, Chennai",
-  "Saveetha Engineering College, Chennai",
-  "Sathyabama Institute of Science and Technology",
-  "Mepco Schlenk Engineering College, Virudhunagar",
-  "Kamaraj College of Engineering and Technology, Madurai",
-  "Vel Tech University, Chennai",
-  "Government College of Engineering, Salem",
-  "Government College of Engineering, Tirunelveli",
-  "Government College of Engineering, Srirangam",
-  "Karpagam Academy of Higher Education, Coimbatore",
-  "Sri Ramakrishna Engineering College, Coimbatore",
-  "Velammal Engineering College, Chennai",
-  "Panimalar Engineering College, Chennai",
-  "Sri Krishna College of Engineering and Technology",
-  "KSR College of Engineering, Tiruchengode",
-  "SNS College of Technology, Coimbatore",
-  "KCG College of Technology, Chennai",
-  "Easwari Engineering College, Chennai",
-  "St. Joseph's College of Engineering, Chennai",
-  "RMK College of Engineering, Chennai",
-  "Tagore Engineering College, Chennai",
-  "National Engineering College, Kovilpatti",
-  "B.S. Abdur Rahman Crescent Institute of S&T",
-  "Sethu Institute of Technology, Kariapatti",
-  "Kalasalingam Academy of Research and Education",
-  "Francis Xavier Engineering College, Tirunelveli",
-  "Nandha Engineering College, Erode",
-  "Paavai Engineering College, Namakkal",
-  "Erode Sengunthar Engineering College",
-  "Dr. NGP Institute of Technology, Coimbatore",
-  "K.Ramakrishnan College of Engineering, Trichy",
-  "Saranathan College of Engineering, Trichy",
-  "Sri Eshwar College of Engineering, Coimbatore",
-  "Nehru Institute of Technology, Coimbatore",
-  "Hindusthan College of Engineering and Technology",
-  "Alagappa Chettiar Government College of Engg & Tech",
-  "PSN College of Engineering and Technology, Tirunelveli",
-  "Agni College of Technology, Chennai",
-  "Jerusalem College of Engineering, Chennai",
-  "M.A.M. College of Engineering, Trichy",
-  "Adhiparasakthi Engineering College",
-  "Excel College of Engineering and Technology",
-  "Park College of Engineering and Technology, Coimbatore",
-  "Other",
+const STANDARDS = [
+  "1st Standard",
+  "2nd Standard",
+  "3rd Standard",
+  "4th Standard",
+  "5th Standard",
+  "6th Standard",
+  "7th Standard",
+  "8th Standard",
+  "9th Standard",
+  "10th Standard",
+  "11th Standard",
+  "12th Standard",
 ];
+
+const SECTIONS = ["A", "B", "C", "D"];
 
 const TN_SCHOOLS = [
   "St. Bede's Anglo Indian Higher Secondary School, Chennai",
@@ -126,7 +82,6 @@ export default function Signup() {
 
   const roleParam = (searchParams.get("role") || "student").toLowerCase();
 
-  const [institutionType, setInstitutionType] = useState("college"); // "college" or "school"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -139,9 +94,8 @@ export default function Signup() {
   const [collegeSearch, setCollegeSearch] = useState("");
   const [showCollegeDropdown, setShowCollegeDropdown] = useState(false);
   const collegeRef = useRef(null);
-  const [department, setDepartment] = useState("CSE");
-  const [customDepartment, setCustomDepartment] = useState("");
-  const [year, setYear] = useState("3rd Year");
+  const [department, setDepartment] = useState("");
+  const [year, setYear] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -175,16 +129,19 @@ export default function Signup() {
       return;
     }
 
-    const finalCollege = college === "Other" ? (customCollege.trim() || "Other") : (college || collegeSearch.trim());
-    
-    let finalDept = department;
-    if (institutionType === "school") {
-      finalDept = department.startsWith("Class ") ? department : "Class 10";
-    } else {
-      finalDept = department === "Other" ? (customDepartment.trim() || "Other") : department;
+    if (role === "student" && !department) {
+      setError("Please select your Standard");
+      return;
     }
-    
-    const finalYear = institutionType === "school" ? "" : year;
+
+    if (role === "student" && !year) {
+      setError("Please select your Section");
+      return;
+    }
+
+    const finalCollege = college === "Other" ? (customCollege.trim() || "Other") : (college || collegeSearch.trim());
+    const finalDept = role === "student" ? department : "";
+    const finalYear = role === "student" ? year : "";
 
     try {
       setLoading(true);
@@ -401,54 +358,23 @@ export default function Signup() {
           </button>
         </div>
 
-        {/* INSTITUTION TYPE SELECTION (College or School) */}
+        {/* INSTITUTION TYPE SELECTION (School only) */}
         <div style={{ marginBottom: "16px" }}>
           <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "6px" }}>
             Institution Type
           </label>
-          <div style={{ display: "flex", gap: "10px" }}>
+          <div style={{ display: "flex" }}>
             <button
               type="button"
-              onClick={() => {
-                setInstitutionType("college");
-                setCollege("");
-                setCollegeSearch("");
-                setDepartment("CSE");
-                setYear("3rd Year");
-              }}
               style={{
                 flex: 1,
                 padding: "10px",
                 borderRadius: "10px",
-                border: institutionType === "college" ? "1px solid #38bdf8" : "1px solid #404040",
-                background: institutionType === "college" ? "#1e293b" : "#262626",
-                color: institutionType === "college" ? "#38bdf8" : "#9ca3af",
+                border: "1px solid #38bdf8",
+                background: "#1e293b",
+                color: "#38bdf8",
                 fontWeight: "600",
-                cursor: "pointer",
-                fontSize: "14px"
-              }}
-            >
-              🎓 College
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setInstitutionType("school");
-                setCollege("");
-                setCollegeSearch("");
-                setDepartment("Class 10");
-                setYear("");
-              }}
-              style={{
-                flex: 1,
-                padding: "10px",
-                borderRadius: "10px",
-                border: institutionType === "school" ? "1px solid #38bdf8" : "1px solid #404040",
-                background: institutionType === "school" ? "#1e293b" : "#262626",
-                color: institutionType === "school" ? "#38bdf8" : "#9ca3af",
-                fontWeight: "600",
-                cursor: "pointer",
+                cursor: "default",
                 fontSize: "14px"
               }}
             >
@@ -457,14 +383,14 @@ export default function Signup() {
           </div>
         </div>
 
-        {/* COLLEGE / SCHOOL — Searchable Combobox */}
+        {/* SCHOOL NAME — Type or Searchable Combobox */}
         <div style={{ marginBottom: "12px", position: "relative" }} ref={collegeRef}>
           <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-            {institutionType === "school" ? "Search School" : "Search College"}
+            School Name
           </label>
           <input
             type="text"
-            placeholder={institutionType === "school" ? "Search School..." : "Search College..."}
+            placeholder="Enter School Name..."
             value={college || collegeSearch}
             onFocus={() => {
               setCollegeSearch(college || "");
@@ -502,7 +428,7 @@ export default function Signup() {
               zIndex: 999,
               marginTop: "4px"
             }}>
-              {(institutionType === "school" ? TN_SCHOOLS : TN_COLLEGES)
+              {TN_SCHOOLS
                 .filter(c => c.toLowerCase().includes((collegeSearch || "").toLowerCase()))
                 .map((c, i) => (
                   <div
@@ -526,7 +452,7 @@ export default function Signup() {
                   </div>
                 ))
               }
-              {(institutionType === "school" ? TN_SCHOOLS : TN_COLLEGES).filter(c => c.toLowerCase().includes((collegeSearch || "").toLowerCase())).length === 0 && (
+              {TN_SCHOOLS.filter(c => c.toLowerCase().includes((collegeSearch || "").toLowerCase())).length === 0 && (
                 <div
                   onMouseDown={() => {
                     setCollege("Other");
@@ -540,7 +466,7 @@ export default function Signup() {
                     fontSize: "13px"
                   }}
                 >
-                  + Add Custom {institutionType === "school" ? "School" : "College"} ("Other")
+                  + Add Custom School ("Other")
                 </div>
               )}
             </div>
@@ -548,7 +474,7 @@ export default function Signup() {
           {college === "Other" && (
             <input
               type="text"
-              placeholder={`Enter custom ${institutionType === "school" ? "school" : "college"} name...`}
+              placeholder="Enter custom school name..."
               value={customCollege}
               onChange={(e) => setCustomCollege(e.target.value)}
               style={{
@@ -567,108 +493,41 @@ export default function Signup() {
           )}
         </div>
 
-        {/* DEPARTMENT / CLASSES — Students only */}
+        {/* STANDARD — Students only */}
         {role === "student" && (
           <div style={{ marginBottom: "12px" }}>
             <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-              {institutionType === "school" ? "Classes" : "Department"}
+              Standard
             </label>
-            {institutionType === "school" ? (
-              <select
-                value={department.startsWith("Class ") ? department : "Class 10"}
-                onChange={(e) => setDepartment(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "12px 14px",
-                  background: "#262626",
-                  color: "white",
-                  border: "1px solid #404040",
-                  borderRadius: "10px",
-                  outline: "none",
-                  boxSizing: "border-box"
-                }}
-              >
-                <option value="Class 6">Class 6</option>
-                <option value="Class 7">Class 7</option>
-                <option value="Class 8">Class 8</option>
-                <option value="Class 9">Class 9</option>
-                <option value="Class 10">Class 10</option>
-                <option value="Class 11">Class 11</option>
-                <option value="Class 12">Class 12</option>
-              </select>
-            ) : (
-              <>
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "12px 14px",
-                    background: "#262626",
-                    color: "white",
-                    border: "1px solid #404040",
-                    borderRadius: "10px",
-                    outline: "none",
-                    boxSizing: "border-box"
-                  }}
-                >
-                  <option value="CSE">CSE (Computer Science & Engineering)</option>
-                  <option value="IT">IT (Information Technology)</option>
-                  <option value="ECE">ECE (Electronics & Communication Engineering)</option>
-                  <option value="EEE">EEE (Electrical & Electronics Engineering)</option>
-                  <option value="MECH">MECH (Mechanical Engineering)</option>
-                  <option value="CIVIL">CIVIL (Civil Engineering)</option>
-                  <option value="AIDS">AIDS (Artificial Intelligence & Data Science)</option>
-                  <option value="AIML">AIML (Artificial Intelligence & Machine Learning)</option>
-                  <option value="CHEM">Chemical Engineering</option>
-                  <option value="BIO">Bio-Technology</option>
-                  <option value="AERO">Aerospace Engineering</option>
-                  <option value="AUTO">Automobile Engineering</option>
-                  <option value="MARINE">Marine Engineering</option>
-                  <option value="PROD">Production Engineering</option>
-                  <option value="TEXTILE">Textile Technology</option>
-                  <option value="ENV">Environmental Engineering</option>
-                  <option value="FOOD">Food Technology</option>
-                  <option value="INSTRU">Instrumentation Engineering</option>
-                  <option value="INDUSTRIAL">Industrial Engineering</option>
-                  <option value="PETRO">Petroleum Engineering</option>
-                  <option value="MINING">Mining Engineering</option>
-                  <option value="METALLURGY">Metallurgical Engineering</option>
-                  <option value="ROBOTICS">Robotics & Automation</option>
-                  <option value="CSBS">CSBS (Computer Science & Business Systems)</option>
-                  <option value="MCT">MCT (Mechatronics)</option>
-                  <option value="Other">Other</option>
-                </select>
-                {department === "Other" && (
-                  <input
-                    type="text"
-                    placeholder="Enter custom department..."
-                    value={customDepartment}
-                    onChange={(e) => setCustomDepartment(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "12px 14px",
-                      marginTop: "8px",
-                      background: "#262626",
-                      color: "white",
-                      border: "1px solid #404040",
-                      borderRadius: "10px",
-                      outline: "none",
-                      boxSizing: "border-box",
-                      fontSize: "14px"
-                    }}
-                  />
-                )}
-              </>
-            )}
+            <select
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px 14px",
+                background: "#262626",
+                color: "white",
+                border: "1px solid #404040",
+                borderRadius: "10px",
+                outline: "none",
+                boxSizing: "border-box"
+              }}
+            >
+              <option value="">Select Standard</option>
+              {STANDARDS.map((std) => (
+                <option key={std} value={std}>
+                  {std}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
-        {/* YEAR — Students only & College only */}
-        {role === "student" && institutionType !== "school" && (
+        {/* SECTION — Students only */}
+        {role === "student" && (
           <div style={{ marginBottom: "16px" }}>
             <label style={{ fontSize: "12px", color: "#9ca3af", display: "block", marginBottom: "4px" }}>
-              Year
+              Section
             </label>
             <select
               value={year}
@@ -684,10 +543,12 @@ export default function Signup() {
                 boxSizing: "border-box"
               }}
             >
-              <option value="1st Year">1st Year</option>
-              <option value="2nd Year">2nd Year</option>
-              <option value="3rd Year">3rd Year</option>
-              <option value="4th Year">4th Year</option>
+              <option value="">Select Section</option>
+              {SECTIONS.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
             </select>
           </div>
         )}
